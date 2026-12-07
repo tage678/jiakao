@@ -1,0 +1,4108 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="科目三背路线" />
+  <title>科目三考场路线 · 贪吃蛇平面记忆训练器（1 / 2 / 3号线）</title>
+  <style>
+    :root {
+      --bg: #f3f5f9;
+      --panel: #ffffff;
+      --panel-alt: #f8fafc;
+      --border: #e2e8f0;
+      --text: #1e293b;
+      --muted: #64748b;
+      --accent: #16a34a;
+      --accent-soft: #dcfce7;
+      --warn: #d97706;
+      --warn-bg: #fef3c7;
+      --danger: #dc2626;
+      --danger-bg: #fee2e2;
+      --voice: #2563eb;
+      --voice-bg: #dbeafe;
+      --shadow: 0 6px 24px rgba(15, 23, 42, 0.06);
+      --radius: 14px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      user-select: none;
+    }
+
+    /* Top Header */
+    .topbar {
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      position: sticky;
+      top: 0;
+      z-index: 30;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: var(--accent);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-size: 20px;
+      font-weight: 700;
+      transition: background 0.25s;
+    }
+
+    .brand-title {
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: -0.2px;
+    }
+
+    .brand-sub {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    /* Route Switcher */
+    .route-tabs {
+      display: flex;
+      background: #eef2f6;
+      padding: 4px;
+      border-radius: 11px;
+      gap: 4px;
+    }
+
+    .route-btn {
+      border: none;
+      background: transparent;
+      padding: 7px 14px;
+      border-radius: 8px;
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--muted);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.2s;
+    }
+
+    .route-btn:hover {
+      color: var(--text);
+    }
+
+    .route-btn.active {
+      background: #fff;
+      color: var(--text);
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+    }
+
+    .route-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+    }
+
+    /* Mode Switcher */
+    .mode-tabs {
+      display: flex;
+      background: #eef2f6;
+      padding: 4px;
+      border-radius: 11px;
+      gap: 4px;
+    }
+
+    .mode-btn {
+      border: none;
+      background: transparent;
+      padding: 7px 12px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--muted);
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .mode-btn.active {
+      background: var(--accent);
+      color: #fff;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .chip-btn {
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      padding: 6px 11px;
+      border-radius: 9px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: all 0.18s;
+    }
+
+    .chip-btn:hover {
+      background: var(--panel-alt);
+      border-color: #cbd5e1;
+    }
+
+    .chip-btn.active-warn {
+      background: var(--warn-bg);
+      border-color: #f59e0b;
+      color: #92400e;
+    }
+
+    .chip-btn.active-voice {
+      background: var(--voice-bg);
+      border-color: #60a5fa;
+      color: #1d4ed8;
+    }
+
+    /* Main Workspace */
+    .workspace {
+      flex: 1;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 380px;
+      gap: 14px;
+      padding: 14px 18px;
+      max-width: 1640px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    @media (max-width: 1120px) {
+      .workspace {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* Left Column: HUD + Canvas + Controls */
+    .stage-col {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    /* Exam HUD Bar */
+    .hud-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 11px 16px;
+      box-shadow: var(--shadow);
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      align-items: center;
+      gap: 16px;
+    }
+
+    @media (max-width: 720px) {
+      .hud-card {
+        grid-template-columns: 1fr;
+        gap: 10px;
+      }
+    }
+
+    .hud-step-box {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .hud-step-num {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      background: var(--accent);
+      color: #fff;
+      font-size: 19px;
+      font-weight: 800;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+      transition: background 0.25s;
+    }
+
+    .hud-meta-small {
+      font-size: 11.5px;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .hud-title {
+      font-size: 16.5px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: wrap;
+    }
+
+    .hud-center {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+    }
+
+    .hud-voice-line {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 13px;
+    }
+
+    .hud-tip {
+      font-size: 12.5px;
+      color: #475569;
+      line-height: 1.45;
+    }
+
+    .hud-stats {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      border-left: 1px solid var(--border);
+      padding-left: 14px;
+    }
+
+    @media (max-width: 720px) {
+      .hud-stats {
+        border-left: none;
+        padding-left: 0;
+        border-top: 1px solid var(--border);
+        padding-top: 8px;
+      }
+    }
+
+    .stat-item {
+      text-align: center;
+      min-width: 58px;
+    }
+
+    .stat-val {
+      font-size: 18px;
+      font-weight: 800;
+      color: var(--text);
+    }
+
+    .stat-val.good { color: #16a34a; }
+    .stat-val.warn { color: #d97706; }
+    .stat-val.bad  { color: #dc2626; }
+
+    .stat-lbl {
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    /* Badges */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      padding: 2px 7px;
+      border-radius: 6px;
+      font-size: 11.5px;
+      font-weight: 700;
+      line-height: 1.4;
+      white-space: nowrap;
+    }
+
+    .badge-silent {
+      background: #fef3c7;
+      color: #b45309;
+      border: 1px solid #fcd34d;
+    }
+
+    .badge-voice {
+      background: #dbeafe;
+      color: #1d4ed8;
+      border: 1px solid #93c5fd;
+    }
+
+    .badge-brake {
+      background: #fee2e2;
+      color: #b91c1c;
+      border: 1px solid #fca5a5;
+    }
+
+    .badge-signal {
+      background: #fef9c3;
+      color: #854d0e;
+      border: 1px solid #fde047;
+    }
+
+    /* Canvas Wrapper */
+    .canvas-wrap {
+      position: relative;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+      aspect-ratio: 1000 / 680;
+      width: 100%;
+    }
+
+    canvas#mapCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: pointer;
+    }
+
+    /* Map Legend Overlay */
+    .map-legend {
+      position: absolute;
+      bottom: 10px;
+      left: 12px;
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(6px);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 6px 10px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 11.5px;
+      color: #334155;
+      pointer-events: none;
+      flex-wrap: wrap;
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-weight: 600;
+    }
+
+    .legend-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+
+    /* Floating Toast on Canvas */
+    .canvas-toast {
+      position: absolute;
+      top: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.88);
+      color: #fff;
+      padding: 7px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.22s, transform 0.22s;
+      z-index: 10;
+      white-space: nowrap;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2);
+    }
+
+    .canvas-toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(2px);
+    }
+
+    /* Blind Quiz Card Overlay */
+    .quiz-overlay {
+      position: absolute;
+      right: 14px;
+      bottom: 14px;
+      width: min(370px, calc(100% - 28px));
+      background: rgba(255, 255, 255, 0.97);
+      backdrop-filter: blur(10px);
+      border: 2px solid var(--accent);
+      border-radius: 14px;
+      padding: 14px;
+      box-shadow: 0 12px 32px rgba(15, 23, 42, 0.18);
+      z-index: 15;
+      display: none;
+    }
+
+    .quiz-overlay.top-left {
+      right: auto;
+      bottom: auto;
+      left: 14px;
+      top: 14px;
+    }
+
+    .quiz-overlay.active {
+      display: block;
+    }
+
+    .quiz-q-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--muted);
+    }
+
+    .quiz-q-title {
+      font-size: 14.5px;
+      font-weight: 800;
+      margin-bottom: 10px;
+      color: var(--text);
+    }
+
+    .quiz-options {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .quiz-opt-btn {
+      text-align: left;
+      padding: 9px 11px;
+      border-radius: 9px;
+      border: 1.5px solid var(--border);
+      background: #fff;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+      cursor: pointer;
+      transition: all 0.15s;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .quiz-opt-btn:hover:not(:disabled) {
+      border-color: var(--accent);
+      background: #f8fafc;
+    }
+
+    .quiz-opt-btn.correct {
+      background: #dcfce7;
+      border-color: #16a34a;
+      color: #14532d;
+    }
+
+    .quiz-opt-btn.wrong {
+      background: #fee2e2;
+      border-color: #dc2626;
+      color: #7f1d1d;
+    }
+
+    .quiz-feedback {
+      margin-top: 9px;
+      font-size: 12.5px;
+      line-height: 1.45;
+      padding: 8px 10px;
+      border-radius: 8px;
+      display: none;
+    }
+
+    .quiz-feedback.show {
+      display: block;
+    }
+
+    /* Controls Bar below Canvas */
+    .controls-bar {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 10px 14px;
+      box-shadow: var(--shadow);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .ctrl-group {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      padding: 7px 13px;
+      border-radius: 9px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: all 0.15s;
+    }
+
+    .btn:hover {
+      background: #f1f5f9;
+    }
+
+    .btn:active {
+      transform: scale(0.98);
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+
+    .btn-primary:hover {
+      filter: brightness(0.94);
+      background: var(--accent);
+    }
+
+    .btn-brake {
+      background: #fee2e2;
+      border-color: #f87171;
+      color: #b91c1c;
+    }
+
+    .btn-brake:hover {
+      background: #fecaca;
+    }
+
+    .btn, .route-btn, .mode-btn, .chip-btn, .cockpit-btn {
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* Keyboard + Mobile Touch Driving Cockpit */
+    .snake-cockpit-wrap {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .cockpit-main-row {
+      display: grid;
+      grid-template-columns: 1.15fr 1.15fr 1fr 0.95fr 1.15fr;
+      gap: 7px;
+      width: 100%;
+    }
+
+    .cockpit-main-row.no-gear {
+      grid-template-columns: 1.15fr 1.25fr 0.95fr 1.15fr;
+    }
+
+    .cockpit-btn {
+      border: 1.5px solid #cbd5e1;
+      background: #ffffff;
+      color: var(--text);
+      border-radius: 12px;
+      padding: 10px 6px;
+      min-height: 50px;
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06);
+      transition: transform 0.1s, background 0.15s, border-color 0.15s;
+    }
+
+    .cockpit-btn small {
+      font-size: 10.5px;
+      font-weight: 600;
+      color: var(--muted);
+    }
+
+    .cockpit-btn:active, .cockpit-btn.active-queued {
+      transform: scale(0.96);
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .cockpit-btn.pedal-brake {
+      background: #fef2f2;
+      border-color: #f87171;
+      color: #b91c1c;
+    }
+
+    .cockpit-btn.pedal-brake:active {
+      background: #fecaca;
+    }
+
+    .cockpit-btn.pedal-gear {
+      background: #eff6ff;
+      border-color: #93c5fd;
+      color: #1d4ed8;
+    }
+
+    .cockpit-sub-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    /* Mistake Coaching Alert inside Horizon View */
+    .drive-alert-overlay {
+      position: absolute;
+      left: 50%;
+      top: 48px;
+      transform: translateX(-50%);
+      width: min(410px, calc(100% - 24px));
+      background: rgba(15, 23, 42, 0.95);
+      color: #fff;
+      border: 2px solid #f59e0b;
+      border-radius: 14px;
+      padding: 13px 15px;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
+      z-index: 20;
+      display: none;
+    }
+
+    .drive-alert-overlay.active {
+      display: block;
+    }
+
+    .drive-alert-title {
+      font-size: 14.5px;
+      font-weight: 800;
+      color: #fbbf24;
+      margin-bottom: 5px;
+    }
+
+    .drive-alert-desc {
+      font-size: 12.5px;
+      color: #e2e8f0;
+      line-height: 1.5;
+      margin-bottom: 10px;
+    }
+
+    .drive-alert-actions {
+      display: grid;
+      grid-template-columns: 1.4fr 1fr;
+      gap: 8px;
+    }
+
+    .mnemonic-text.blurred {
+      filter: blur(5px);
+      cursor: pointer;
+      transition: filter 0.2s;
+    }
+
+    @media (max-width: 768px) {
+      .topbar { padding: 8px 10px; gap: 6px; }
+      .brand-sub { display: none; }
+      .brand-title { font-size: 14.5px; }
+      .route-btn, .mode-btn { padding: 5px 9px; font-size: 12px; }
+      .workspace { padding: 8px 10px; gap: 10px; }
+      .hud-card { padding: 8px 11px; gap: 6px; }
+      .hud-step-num { width: 36px; height: 36px; font-size: 16px; }
+      .hud-title { font-size: 14.5px; }
+      .cockpit-main-row { gap: 5px; }
+      .cockpit-btn { min-height: 54px; font-size: 13px; padding: 8px 3px; }
+      .cockpit-btn small { font-size: 9.5px; }
+      .kbd-hint { display: none; }
+    }
+
+    .kbd-hint {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    kbd {
+      background: #f1f5f9;
+      border: 1px solid #cbd5e1;
+      border-radius: 5px;
+      padding: 1px 5px;
+      font-size: 11px;
+      font-family: inherit;
+      font-weight: 700;
+      color: #334155;
+    }
+
+    /* Right Sidebar */
+    .side-col {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      max-height: calc(100vh - 88px);
+      overflow: hidden;
+    }
+
+    @media (max-width: 1120px) {
+      .side-col {
+        max-height: none;
+      }
+    }
+
+    .side-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      border-bottom: 1px solid var(--border);
+      background: var(--panel-alt);
+    }
+
+    .side-tab {
+      border: none;
+      background: transparent;
+      padding: 11px 10px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--muted);
+      cursor: pointer;
+      border-bottom: 2.5px solid transparent;
+      transition: all 0.18s;
+    }
+
+    .side-tab.active {
+      color: var(--accent);
+      border-bottom-color: var(--accent);
+      background: #fff;
+    }
+
+    /* Mnemonic Card */
+    .mnemonic-box {
+      margin: 10px 12px 6px;
+      padding: 10px 12px;
+      background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--accent);
+      border-radius: 10px;
+    }
+
+    .mnemonic-label {
+      font-size: 11.5px;
+      font-weight: 800;
+      color: var(--accent);
+      margin-bottom: 4px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .mnemonic-text {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: #334155;
+      line-height: 1.5;
+    }
+
+    .side-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 6px 12px 14px;
+    }
+
+    .chunk-header {
+      font-size: 11.5px;
+      font-weight: 800;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      margin: 10px 0 6px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .chunk-header::after {
+      content: "";
+      flex: 1;
+      height: 1px;
+      background: var(--border);
+    }
+
+    .step-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .step-item {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 10px;
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+      cursor: pointer;
+      transition: all 0.16s;
+      background: #fff;
+    }
+
+    .step-item:hover {
+      border-color: #cbd5e1;
+      background: #f8fafc;
+    }
+
+    .step-item.done {
+      background: #f8fafc;
+      border-color: #cbd5e1;
+    }
+
+    .step-item.current {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+    }
+
+    .step-idx {
+      width: 24px;
+      height: 24px;
+      border-radius: 7px;
+      background: #e2e8f0;
+      color: #475569;
+      font-size: 12px;
+      font-weight: 800;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+
+    .step-item.done .step-idx {
+      background: #bbf7d0;
+      color: #166534;
+    }
+
+    .step-item.current .step-idx {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .step-body {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .step-name-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .step-name {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .step-badges {
+      display: flex;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+
+    .step-sub {
+      font-size: 11.5px;
+      color: var(--muted);
+      margin-top: 3px;
+      line-height: 1.4;
+    }
+
+    /* Pitfalls Tab Content */
+    .pitfall-card {
+      border: 1px solid #fde68a;
+      background: #fffbeb;
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 10px;
+    }
+
+    .pitfall-card h4 {
+      font-size: 13px;
+      color: #92400e;
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .pitfall-card ul {
+      padding-left: 18px;
+      font-size: 12.5px;
+      color: #78350f;
+      line-height: 1.65;
+    }
+
+    .rule-card {
+      border: 1px solid var(--border);
+      background: var(--panel-alt);
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 10px;
+    }
+
+    .rule-card h4 {
+      font-size: 13px;
+      color: var(--text);
+      margin-bottom: 6px;
+    }
+
+    .rule-card ul {
+      padding-left: 18px;
+      font-size: 12px;
+      color: #475569;
+      line-height: 1.65;
+    }
+
+    /* Original Image Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.65);
+      backdrop-filter: blur(4px);
+      z-index: 100;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-box {
+      background: #fff;
+      border-radius: 16px;
+      max-width: 980px;
+      width: 100%;
+      max-height: 90vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.3);
+    }
+
+    .modal-header {
+      padding: 12px 18px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .modal-header h3 {
+      font-size: 15px;
+      font-weight: 800;
+    }
+
+    .modal-body {
+      padding: 14px;
+      overflow: auto;
+      text-align: center;
+      background: #f8fafc;
+    }
+
+    .modal-body img {
+      max-width: 100%;
+      max-height: 75vh;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top Navigation Bar -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon" id="brandIcon">🐍</div>
+      <div>
+        <div class="brand-title">科目三考场路线 · 贪吃蛇记忆训练器</div>
+        <div class="brand-sub">平面轨迹拆解 · 模拟语音/无提示点刹 · 顺序闯关背图</div>
+      </div>
+    </div>
+
+    <!-- Route Selector -->
+    <div class="route-tabs" id="routeTabs">
+      <button class="route-btn active" data-route="1">
+        <span class="route-dot" style="background:#22c55e"></span>1号线 (16项)
+      </button>
+      <button class="route-btn" data-route="2">
+        <span class="route-dot" style="background:#3b82f6"></span>2号线 (22项)
+      </button>
+      <button class="route-btn" data-route="3">
+        <span class="route-dot" style="background:#a855f7"></span>3号线 (15项)
+      </button>
+    </div>
+
+    <!-- Mode Selector -->
+    <div class="mode-tabs" id="modeTabs">
+      <button class="mode-btn active" data-mode="demo">🎬 顺序演练</button>
+      <button class="mode-btn" data-mode="snake">🐍 贪吃蛇自驾</button>
+      <button class="mode-btn" data-mode="quiz">🧠 盲测闯关</button>
+    </div>
+
+    <!-- Utility Toggles -->
+    <div class="top-actions">
+      <button class="chip-btn" id="btnToggleNoGear" title="C2自动挡没有加减档项目，点击一键取消/恢复">
+        🚘 取消加减档(自动挡)
+      </button>
+      <button class="chip-btn" id="btnPitfallHighlight" title="在地图上高亮所有无语音提示及必点刹项目">
+        ⚡ 易错无提示高亮
+      </button>
+      <button class="chip-btn active-voice" id="btnVoiceToggle" title="开启或关闭模拟考场语音播报">
+        🔊 语音: 开
+      </button>
+      <button class="chip-btn" id="btnShowOrig">
+        🖼️ 查看原图
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="workspace">
+    <!-- Left Stage -->
+    <section class="stage-col">
+      <!-- Live Exam HUD -->
+      <div class="hud-card">
+        <div class="hud-step-box">
+          <div class="hud-step-num" id="hudStepNum">1</div>
+          <div>
+            <div class="hud-meta-small" id="hudRouteMeta">1号线 · 第 1 / 16 项</div>
+            <div class="hud-title" id="hudStepTitle">起步</div>
+          </div>
+        </div>
+
+        <div class="hud-center">
+          <div class="hud-voice-line" id="hudBadges"></div>
+          <div class="hud-tip" id="hudTip">点击下方「自动跟车」或按键盘左右方向键，沿贪吃蛇轨迹逐项记忆考场动作。</div>
+        </div>
+
+        <div class="hud-stats">
+          <div class="stat-item">
+            <div class="stat-val good" id="hudScore">100</div>
+            <div class="stat-lbl" id="hudScoreLbl">模拟考分</div>
+          </div>
+          <div class="stat-item">
+            <div class="stat-val" id="hudSnakeLen">1/16</div>
+            <div class="stat-lbl">已吃节点</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2D Flat Map Canvas -->
+      <div class="canvas-wrap">
+        <canvas id="mapCanvas" width="1000" height="680"></canvas>
+        <div class="canvas-toast" id="canvasToast"></div>
+
+        <!-- Real-Time Self-Drive Coaching Alert Overlay -->
+        <div class="drive-alert-overlay" id="driveAlertOverlay">
+          <div class="drive-alert-title" id="driveAlertTitle">⚠️ 漏做项目 / 走错方向</div>
+          <div class="drive-alert-desc" id="driveAlertDesc"></div>
+          <div class="drive-alert-actions">
+            <button class="btn btn-primary" style="justify-content:center" id="btnDriveRewind">↩ 退回重过此点 (空格)</button>
+            <button class="btn" style="justify-content:center" id="btnDriveSkip">跳过继续 ▶</button>
+          </div>
+        </div>
+
+        <!-- Blind Quiz Overlay -->
+        <div class="quiz-overlay" id="quizOverlay">
+          <div class="quiz-q-header">
+            <span id="quizProgressTxt">第 1 / 16 关</span>
+            <span id="quizStreakTxt">🔥 连对 0</span>
+          </div>
+          <div class="quiz-q-title" id="quizQuestion">车辆到达当前紫点，接下来应该做什么项目？</div>
+          <div class="quiz-options" id="quizOptions"></div>
+          <div class="quiz-feedback" id="quizFeedback"></div>
+        </div>
+
+        <!-- Legend -->
+        <div class="map-legend" id="mapLegend">
+          <span class="legend-item"><span class="legend-dot" style="background:#7c3aed"></span>🔊 语音指令点</span>
+          <span class="legend-item"><span class="legend-dot" style="background:#f59e0b; border:2px solid #b45309"></span>⚡ 无提示/自主点</span>
+          <span class="legend-item"><span class="legend-dot" style="background:#ef4444"></span>🦶 必点刹</span>
+          <span class="legend-item"><span class="legend-dot" style="background:#10b981"></span>🐍 已完成蛇身轨迹</span>
+        </div>
+      </div>
+
+      <!-- Mode-Adaptive Controls Bar -->
+      <div class="controls-bar" id="controlsBar">
+        <!-- Demo Controls -->
+        <div class="ctrl-group" id="demoCtrls">
+          <button class="btn" id="btnResetDemo">⏮ 起点</button>
+          <button class="btn" id="btnPrevStep">◀ 上一项</button>
+          <button class="btn btn-primary" id="btnPlayPause">▶ 自动跟车</button>
+          <button class="btn" id="btnNextStep">下一项 ▶</button>
+          <button class="btn" id="btnSpeedDemo">倍速: 1.0x</button>
+          <button class="btn" id="btnToggleLabels">🏷️ 地图文字: 显示</button>
+        </div>
+
+        <!-- Snake / Horizon Blind Real-Time Controls (Keyboard + Mobile Friendly) -->
+        <div class="snake-cockpit-wrap" id="snakeCtrls" style="display:none">
+          <div class="cockpit-main-row" id="cockpitMainRow">
+            <button class="cockpit-btn" id="btnActLeft">
+              <span>↰ 左转/变道</span>
+              <small>键盘 ← / A</small>
+            </button>
+            <button class="cockpit-btn pedal-brake" id="btnActBrake">
+              <span>🦶 点刹减速</span>
+              <small>空格 / 轻点路面</small>
+            </button>
+            <button class="cockpit-btn pedal-gear" id="btnActGear">
+              <span>⚙️ 加减档</span>
+              <small>键盘 ↑ / W / G</small>
+            </button>
+            <button class="cockpit-btn" id="btnActUturn">
+              <span>↩ 掉头</span>
+              <small>键盘 ↓ / S</small>
+            </button>
+            <button class="cockpit-btn" id="btnActRight">
+              <span>右转/变道 ↱</span>
+              <small>键盘 → / D</small>
+            </button>
+          </div>
+          <div class="cockpit-sub-row">
+            <div class="ctrl-group">
+              <button class="btn btn-primary" id="btnSnakeStartPause">▶ 起步发车</button>
+              <button class="btn" id="btnSnakeSpeed">🐢 车速: 慢速(18km/h)</button>
+              <button class="btn" id="btnSnakeNoGear">🚘 取消加减档</button>
+              <button class="btn" id="btnSnakeCam">🎥 视角: 车头朝上</button>
+              <button class="btn" id="btnSnakeReset">↺ 重头开考</button>
+            </div>
+            <span class="kbd-hint">📱 手机可直接点上方大按键，或在路面<strong>左右滑转向、下滑掉头、轻点点刹</strong></span>
+          </div>
+        </div>
+
+        <!-- Quiz Controls -->
+        <div class="ctrl-group" id="quizCtrls" style="display:none">
+          <button class="btn btn-primary" id="btnQuizRestart">↺ 重新盲测开考</button>
+          <button class="btn" id="btnQuizPeek">👀 偷看3秒地图标签</button>
+          <span class="kbd-hint">按数字键 <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd> 可快速作答</span>
+        </div>
+
+        <div class="kbd-hint" id="modeHintRight">
+          快捷键：<kbd>←</kbd> <kbd>→</kbd> 切换项目 · <kbd>Space</kbd> 播放/暂停 · 点击地图节点可直接跳转
+        </div>
+      </div>
+    </section>
+
+    <!-- Right Sidebar -->
+    <aside class="side-col">
+      <div class="side-tabs">
+        <button class="side-tab active" data-sidetab="steps">📋 顺序闯关清单</button>
+        <button class="side-tab" data-sidetab="pitfalls">⚡ 无提示与防挂科</button>
+      </div>
+
+      <div class="mnemonic-box">
+        <div class="mnemonic-label">
+          <span id="mnemonicTitle">🧠 1号线 · 分段速记口诀</span>
+          <span id="silentCountTag" style="font-size:11px;color:#b45309"></span>
+        </div>
+        <div class="mnemonic-text" id="mnemonicText"></div>
+      </div>
+
+      <!-- Tab 1: Ordered Checklist -->
+      <div class="side-scroll" id="tabStepsContent">
+        <div id="stepListContainer"></div>
+      </div>
+
+      <!-- Tab 2: Pitfall Summary -->
+      <div class="side-scroll" id="tabPitfallsContent" style="display:none">
+        <div id="pitfallContainer"></div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- Original Route Image Modal -->
+  <div class="modal-backdrop" id="origModal">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3 id="origModalTitle">1号线 · 考场原始路线图对照</h3>
+        <button class="btn" id="btnCloseModal">✕ 关闭</button>
+      </div>
+      <div class="modal-body">
+        <img id="origModalImg" src="assets/routes/route1.jpg" alt="考场原图" />
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* =========================================================================
+       1. COMPLETE ACCURATE DATA FOR ROUTES 1, 2, 3 (FROM EXAM DIAGRAMS)
+       Canvas Logical Size: 1000 x 680
+       ========================================================================= */
+
+    const ROUTES = {
+      1: {
+        id: 1,
+        name: "1号线",
+        theme: "#22c55e",
+        themeDark: "#15803d",
+        themeSoft: "#dcfce7",
+        roadFill: "#68b85d",
+        roadBorder: "#3f7d36",
+        laneLine: "rgba(255,255,255,0.72)",
+        centerLine: "#fde047",
+        origImg: "assets/routes/route1.jpg",
+        startPos: { x: 455, y: 614, dir: "left" },
+        mnemonic: "【北上6项】起步弯道北上 → 斑马线无提示点刹 → 直行 → 直线 → 右变道 → 右转；【东进南支4项】自主加减档 → 学校点刹 → 右转进支路 → 掉头；【返程6项】公交点刹 → 自主左转 → 会车 → 左转南下 → 超车 → 靠边停车。",
+        landmarks: [
+          { x: 438, y: 576, text: "🚩 发车区", bg: "#ef4444", fg: "#fff" },
+          { x: 382, y: 428, text: "🚶 人行横道(自主点刹)", bg: "#fef3c7", fg: "#92400e" },
+          { x: 515, y: 152, text: "🏫 学校区域(无提示)", bg: "#fef3c7", fg: "#92400e" },
+          { x: 798, y: 200, text: "🚌 公交车站(自主点刹)", bg: "#fef3c7", fg: "#92400e" },
+          { x: 792, y: 146, text: "↩ 左转(自主)", bg: "#fef3c7", fg: "#92400e" },
+          { x: 185, y: 286, text: "🏁 靠边停车湾", bg: "#0f172a", fg: "#fff" }
+        ],
+        steps: [
+          {
+            id: 1, chunk: "第一段：发车北上主干道（1~6）",
+            name: "起步", voice: "开始起步", silent: false, brake: false, signal: "left",
+            pos: { x: 425, y: 614 },
+            path: [[455, 614], [425, 614]],
+            roadInfo: "底部横向发车区 → 准备弯道向北",
+            tip: "一踩离合二挂一档，打左转向灯（满3秒）、鸣笛、观察左后视镜、松手刹平稳起步。"
+          },
+          {
+            id: 2, chunk: "第一段：发车北上主干道（1~6）",
+            name: "人行横道，点刹（无提示）", voice: null, silent: true, brake: true, signal: null,
+            pos: { x: 320, y: 430 },
+            path: [[425, 614], [342, 614], [322, 596], [320, 560], [320, 430]],
+            roadInfo: "主路北向直行道 · 灰色路口南侧斑马线",
+            tip: "⚠️ 无语音提示！看到灰色路口前斑马线，提前轻踩刹车点刹减速（≤30km/h），左右观察。"
+          },
+          {
+            id: 3, chunk: "第一段：发车北上主干道（1~6）",
+            name: "路口直行，点刹", voice: "前方路口直行", silent: false, brake: true, signal: null,
+            pos: { x: 320, y: 348 },
+            path: [[320, 430], [320, 348]],
+            roadInfo: "前方直行路口停止线前（进路口点刹）",
+            tip: "听到“前方路口直行”语音后，在进路口停止线前点刹减速并左右观察（进路口点刹，出路口不用）。"
+          },
+          {
+            id: 4, chunk: "第一段：发车北上主干道（1~6）",
+            name: "直线行驶", voice: "请保持直线行驶", silent: false, brake: false, signal: null,
+            pos: { x: 320, y: 294 },
+            path: [[320, 348], [320, 294]],
+            roadInfo: "主路北向中间直行车道",
+            tip: "视线看远方道路尽头选参照物，双手轻扶方向盘微调（幅度不超过5°），切忌猛打方向。"
+          },
+          {
+            id: 5, chunk: "第一段：发车北上主干道（1~6）",
+            name: "向右变更车道", voice: "请变更车道", silent: false, brake: false, signal: "right",
+            pos: { x: 334, y: 232 },
+            path: [[320, 294], [320, 255], [334, 232]],
+            roadInfo: "前方拓宽为三车道：由中间第2道 → 变入右侧第3右转专用道",
+            tip: "前方道路右侧拓宽出第3条右转车道！打右转向灯满3秒以上，观察右后视镜驶入最右侧第3车道。"
+          },
+          {
+            id: 6, chunk: "第一段：发车北上主干道（1~6）",
+            name: "路口右转，点刹", voice: "前方路口右转", silent: false, brake: true, signal: "right",
+            pos: { x: 340, y: 168 },
+            path: [[334, 232], [340, 214], [340, 168]],
+            roadInfo: "左上十字路口南口（三车道最右侧右转道）",
+            tip: "在三车道最右侧右转道，打右转向灯满3秒，停止线前点刹减速，右转进入顶部横向道路。"
+          },
+          {
+            id: 7, chunk: "第二段：顶部东行与右支路掉头（7~12）",
+            name: "加减档（自主）", voice: null, silent: true, brake: false, signal: null,
+            pos: { x: 415, y: 120 },
+            path: [[340, 168], [340, 134], [356, 120], [415, 120]],
+            roadInfo: "顶部横向道路东行段",
+            tip: "⚠️ 无语音提示！右转摆正车身后，在直道自主完成逐级加档与减档操作，切勿低头看档。"
+          },
+          {
+            id: 8, chunk: "第二段：顶部东行与右支路掉头（7~12）",
+            name: "学校（无提示）", voice: null, silent: true, brake: true, signal: null,
+            pos: { x: 515, y: 120 },
+            path: [[415, 120], [515, 120]],
+            roadInfo: "顶部道路东行 · 右侧学校区域",
+            tip: "⚠️ 无语音提示！经过学校标志牌区域，必须主动点刹减速（车速低于30km/h），注意观察。"
+          },
+          {
+            id: 9, chunk: "第二段：顶部东行与右支路掉头（7~12）",
+            name: "路口右转，点刹", voice: "前方路口右转", silent: false, brake: true, signal: "right",
+            pos: { x: 620, y: 120 },
+            path: [[515, 120], [620, 120]],
+            roadInfo: "右上十字路口西口 → 右转南下",
+            tip: "听语音打右转向灯满3秒，路口前点刹减速，右转驶入右侧支路南行车道。"
+          },
+          {
+            id: 10, chunk: "第二段：顶部东行与右支路掉头（7~12）",
+            name: "掉头", voice: "请选择合适地点掉头", silent: false, brake: true, signal: "left",
+            pos: { x: 684, y: 252 },
+            path: [[620, 120], [662, 120], [684, 140], [684, 252]],
+            roadInfo: "右侧支路南端掉头口",
+            tip: "听语音提前打左转向灯满3秒，减速减至低档，在虚线掉头口观察对向来车后掉头北行。"
+          },
+          {
+            id: 11, chunk: "第二段：顶部东行与右支路掉头（7~12）",
+            name: "公交站台，点刹（无提示）", voice: null, silent: true, brake: true, signal: null,
+            pos: { x: 718, y: 200 },
+            path: [[684, 252], [692, 272], [710, 272], [718, 252], [718, 200]],
+            roadInfo: "右侧支路北行 · 公交站牌处",
+            tip: "⚠️ 无语音提示！掉头后北行经过右侧公交车站，务必主动轻踩点刹减速！"
+          },
+          {
+            id: 12, chunk: "第二段：顶部东行与右支路掉头（7~12）",
+            name: "左转（自主）", voice: null, silent: true, brake: true, signal: "left",
+            pos: { x: 712, y: 148 },
+            path: [[718, 200], [712, 174], [712, 148]],
+            roadInfo: "右上十字路口南口 → 自主左转西行",
+            tip: "⚠️ 无语音提示！接近右上路口停止线，主动打左转向灯满3秒+点刹观察，左转进入顶部道路西行。"
+          },
+          {
+            id: 13, chunk: "第三段：西行返程与超车停车（13~16）",
+            name: "会车", voice: "会车", silent: false, brake: false, signal: null,
+            pos: { x: 575, y: 74 },
+            path: [[712, 148], [712, 96], [690, 74], [575, 74]],
+            roadInfo: "顶部横向道路西行段",
+            tip: "听到“会车”语音，稳住方向保持本车道居中偏右行驶，必要时轻收油门，切勿压中心黄线。"
+          },
+          {
+            id: 14, chunk: "第三段：西行返程与超车停车（13~16）",
+            name: "路口左转，点刹", voice: "前方路口左转", silent: false, brake: true, signal: "left",
+            pos: { x: 365, y: 84 },
+            path: [[575, 74], [440, 74], [412, 84], [365, 84]],
+            roadInfo: "左上十字路口东口（绕中心黄点左转）",
+            tip: "打左转向灯满3秒，路口点刹减速，大转弯绕过路口中心黄点驶入左侧南向主路外道。"
+          },
+          {
+            id: 15, chunk: "第三段：西行返程与超车停车（13~16）",
+            name: "超车", voice: "请超越前方车辆", silent: false, brake: false, signal: "left",
+            pos: { x: 278, y: 205 },
+            path: [[365, 84], [295, 84], [260, 112], [260, 168], [278, 195], [278, 205]],
+            roadInfo: "主干道南向：外道变内道 → 再回外道",
+            tip: "先打左灯满3秒向左变道超车；随后听到“请驶回原车道”再打右灯满3秒变回右侧原车道！"
+          },
+          {
+            id: 16, chunk: "第三段：西行返程与超车停车（13~16）",
+            name: "靠边停车", voice: "请靠边停车", silent: false, brake: true, signal: "right",
+            pos: { x: 246, y: 286 },
+            path: [[278, 205], [278, 222], [260, 245], [246, 272], [246, 286]],
+            roadInfo: "主干道南向右侧停车湾",
+            tip: "打右转向灯满3秒，减速减档对准路边30cm内停稳 → 拉手刹 → 回空档 → 松离合脚刹 → 关转向灯。"
+          }
+        ]
+      },
+
+      2: {
+        id: 2,
+        name: "2号线",
+        theme: "#3b82f6",
+        themeDark: "#1d4ed8",
+        themeSoft: "#dbeafe",
+        roadFill: "#60a5fa",
+        roadBorder: "#2563eb",
+        laneLine: "rgba(255,255,255,0.82)",
+        centerLine: "#fde047",
+        origImg: "assets/routes/route2.jpg",
+        startPos: { x: 882, y: 504, dir: "left" },
+        mnemonic: "【右下支路绕北1~6】起步 → 自主右转进小路 → 直线 → 左转 → 会车 → 右转上三车道主路；【北端掉头下环岛7~11】自主左变道 → 自主掉头南下 → 直行 → 斑马线点刹 → 出环岛听语音打右灯西行；【西路掉头返环岛12~16】左变道 → 掉头 → 超车 → 自主加减档 → 绕环岛听语音打右灯北出；【冲刺段17~22】学校点刹 → 自主右变道 → 自主右转 → 公交点刹 → 直行过口 → 靠边停车。",
+        landmarks: [
+          { x: 865, y: 572, text: "🚩 发车区", bg: "#ef4444", fg: "#fff" },
+          { x: 615, y: 158, text: "↩ 自主掉头/变道区", bg: "#fef3c7", fg: "#92400e" },
+          { x: 500, y: 555, text: "🔄 中心环岛", bg: "#1e3a8a", fg: "#fff" },
+          { x: 615, y: 440, text: "🏫 学校(国徽处点刹)", bg: "#fef3c7", fg: "#92400e" },
+          { x: 625, y: 356, text: "🚌 公交站(自主点刹)", bg: "#fef3c7", fg: "#92400e" },
+          { x: 902, y: 268, text: "🏁 靠边停车终点", bg: "#0f172a", fg: "#fff" }
+        ],
+        steps: [
+          {
+            id: 1, chunk: "第一段：右支路北上入主干道（1~6）",
+            name: "起步", voice: "开始起步", silent: false, brake: false, signal: "left",
+            pos: { x: 850, y: 504 },
+            path: [[882, 504], [850, 504]],
+            roadInfo: "右下发车区（三车道最外侧第3道）",
+            tip: "打左转向灯满3秒、鸣笛、松手刹观察后视镜平稳向西起步。"
+          },
+          {
+            id: 2, chunk: "第一段：右支路北上入主干道（1~6）",
+            name: "路口右转（自主）", voice: null, silent: true, brake: true, signal: "right",
+            pos: { x: 780, y: 504 },
+            path: [[850, 504], [780, 504]],
+            roadInfo: "起步后第一个支路丁字口 → 右转北行",
+            tip: "⚠️ 无语音提示！起步后很快就要右转进支路，提前打右转向灯满3秒、点刹右转！"
+          },
+          {
+            id: 3, chunk: "第一段：右支路北上入主干道（1~6）",
+            name: "直线行驶", voice: "请保持直线行驶", silent: false, brake: false, signal: null,
+            pos: { x: 747, y: 432 },
+            path: [[780, 504], [752, 502], [747, 482], [747, 432]],
+            roadInfo: "右侧竖向单车道支路北行段",
+            tip: "转入支路迅速摆正车身，目视远方保持直线微调方向。"
+          },
+          {
+            id: 4, chunk: "第一段：右支路北上入主干道（1~6）",
+            name: "路口左转", voice: "前方路口左转", silent: false, brake: true, signal: "left",
+            pos: { x: 747, y: 355 },
+            path: [[747, 432], [747, 355]],
+            roadInfo: "支路北端路口 → 左转进入上方横路西行",
+            tip: "听语音打左灯满3秒，点刹减速，左转驶入上方横向道路北侧西行车道。"
+          },
+          {
+            id: 5, chunk: "第一段：右支路北上入主干道（1~6）",
+            name: "会车", voice: "会车", silent: false, brake: false, signal: null,
+            pos: { x: 655, y: 293 },
+            path: [[747, 355], [747, 305], [725, 293], [655, 293]],
+            roadInfo: "上方横向支路西行车道",
+            tip: "支路较窄，听到“会车”保持本车道居中偏右平稳通过，不要压中心线。"
+          },
+          {
+            id: 6, chunk: "第一段：右支路北上入主干道（1~6）",
+            name: "路口右转", voice: "前方路口右转", silent: false, brake: true, signal: "right",
+            pos: { x: 582, y: 293 },
+            path: [[655, 293], [582, 293]],
+            roadInfo: "横路西端丁字口 → 右转上三车道主路北行",
+            tip: "听语音打右灯满3秒，路口前点刹减速，右转进入三车道主干道北向最右侧第3车道。"
+          },
+          {
+            id: 7, chunk: "第二段：北端自主掉头与南下进环岛（7~11）",
+            name: "向左变更车道（自主）", voice: null, silent: true, brake: false, signal: "left",
+            pos: { x: 540, y: 222 },
+            path: [[582, 293], [556, 288], [551, 262], [551, 240], [533, 215]],
+            roadInfo: "三车道主路北向：第3道 → 变入中间第2道/内侧掉头道",
+            tip: "⚠️ 无语音提示！右转进入第3车道后摆正车身，打左灯满3秒向左变入中间第2道（再进掉头道）。"
+          },
+          {
+            id: 8, chunk: "第二段：北端自主掉头与南下进环岛（7~11）",
+            name: "掉头（自主）", voice: null, silent: true, brake: true, signal: "left",
+            pos: { x: 515, y: 156 },
+            path: [[533, 215], [515, 188], [515, 156]],
+            roadInfo: "三车道主路北端第1掉头车道",
+            tip: "⚠️ 无语音提示！打左灯满3秒、点刹减速，在北端掉头口（或绕小岛顶端）掉头进入南向中间第2车道。"
+          },
+          {
+            id: 9, chunk: "第二段：北端自主掉头与南下进环岛（7~11）",
+            name: "路口直行", voice: "前方路口直行", silent: false, brake: true, signal: null,
+            pos: { x: 467, y: 248 },
+            path: [[515, 156], [515, 92], [500, 76], [475, 92], [467, 165], [467, 248]],
+            roadInfo: "三车道主路南行（中间第2道） · 西侧支路路口前",
+            tip: "南下保持中间第2车道，在进入西侧丁字路口前点刹减速观察直行（进路口点刹，出路口不用）。"
+          },
+          {
+            id: 10, chunk: "第二段：北端自主掉头与南下进环岛（7~11）",
+            name: "人行横道（无提示）", voice: null, silent: true, brake: true, signal: null,
+            pos: { x: 467, y: 452 },
+            path: [[467, 248], [467, 452]],
+            roadInfo: "进中心环岛北口斑马线前",
+            tip: "⚠️ 无语音提示！进入环岛路口前的斑马线务必主动轻踩点刹减速！"
+          },
+          {
+            id: 11, chunk: "第二段：北端自主掉头与南下进环岛（7~11）",
+            name: "进环岛右转", voice: "前方路口右转", silent: false, brake: false, signal: "right", roundaboutExit: true,
+            dotPos: { x: 462, y: 484 },
+            pos: { x: 415, y: 522 },
+            path: [[467, 452], [464, 480], [448, 510], [415, 522]],
+            roadInfo: "进环岛后 → 听出环岛语音报完打右灯驶出（出路口不用点刹）",
+            tip: "🔄 进岛前已在斑马线点刹；出环岛有语音播报，等语音报完后只打右转向灯驶入西侧第2道，出路口不用点刹！"
+          },
+          {
+            id: 12, chunk: "第三段：西路掉头超车与绕环岛（12~16）",
+            name: "向左变更车道", voice: "请变更车道", silent: false, brake: false, signal: "left",
+            pos: { x: 340, y: 534 },
+            path: [[415, 522], [358, 522], [340, 534]],
+            roadInfo: "西侧三车道西行：中间第2道 → 最内侧第1道",
+            tip: "听语音打左灯满3秒，观察左后视镜由中间第2车道变入最内侧第1车道（准备掉头）。"
+          },
+          {
+            id: 13, chunk: "第三段：西路掉头超车与绕环岛（12~16）",
+            name: "掉头", voice: "请选择合适地点掉头", silent: false, brake: true, signal: "left",
+            pos: { x: 235, y: 540 },
+            path: [[340, 534], [315, 540], [235, 540]],
+            roadInfo: "西侧三车道西端掉头口（第1道）",
+            tip: "听语音打左转向灯满3秒，点刹减速，在分隔带开口处掉头驶入东行三车道中间第2道。"
+          },
+          {
+            id: 14, chunk: "第三段：西路掉头超车与绕环岛（12~16）",
+            name: "超车", voice: "请超越前方车辆", silent: false, brake: false, signal: "left",
+            pos: { x: 320, y: 570 },
+            path: [[235, 540], [185, 540], [168, 558], [185, 588], [265, 588], [302, 570], [320, 570]],
+            roadInfo: "西侧三车道东行：中间第2道 → 内侧第1道 → 回中间第2道",
+            tip: "打左灯满3秒变入内侧第1道超车；听到“请驶回原车道”后再打右灯满3秒回中间第2车道。"
+          },
+          {
+            id: 15, chunk: "第三段：西路掉头超车与绕环岛（12~16）",
+            name: "加减档（自主）", voice: null, silent: true, brake: false, signal: null,
+            pos: { x: 382, y: 588 },
+            path: [[320, 570], [344, 570], [366, 588], [382, 588]],
+            roadInfo: "进入环岛前东行三车道中间道",
+            tip: "⚠️ 无语音提示！超车回中间第2道后，在直道平稳完成自主加减档操作。"
+          },
+          {
+            id: 16, chunk: "第三段：西路掉头超车与绕环岛（12~16）",
+            name: "进出环岛", voice: "前方路口右转", silent: false, brake: true, signal: "right", roundaboutExit: true,
+            dotPos: { x: 406, y: 588 },
+            entryBrakeOffset: 38,
+            pos: { x: 533, y: 484 },
+            path: [[382, 588], [410, 588], [448, 588], [486, 606], [526, 598], [552, 560], [544, 518], [533, 484]],
+            roadInfo: "进环岛西口前点刹 → 绕岛听语音报完打右灯北口出（出路口不用点刹）",
+            tip: "🔄 进环岛路口斑马线前点刹减速；出环岛有语音播报，等报完后只打右灯驶出北口，出路口不用点刹！"
+          },
+          {
+            id: 17, chunk: "第四段：北上连环自主项与终点停车（17~22）",
+            name: "学校（无提示）", voice: null, silent: true, brake: true, signal: null,
+            pos: { x: 533, y: 438 },
+            path: [[533, 484], [533, 438]],
+            roadInfo: "出环岛北行（三车道中间第2道） · 右侧国徽学校区域",
+            tip: "⚠️ 无语音提示！刚出环岛北行即遇学校区域，务必主动轻踩点刹减速！"
+          },
+          {
+            id: 18, chunk: "第四段：北上连环自主项与终点停车（17~22）",
+            name: "向右变更车道（自主）", voice: null, silent: true, brake: false, signal: "right",
+            pos: { x: 546, y: 386 },
+            path: [[533, 438], [533, 404], [546, 386]],
+            roadInfo: "北向三车道：由中间第2道 → 自主变入最右侧第3车道",
+            tip: "⚠️ 无语音提示！过学校后马上要右转进横路，立刻打右灯满3秒由中间第2道变入最右侧第3车道！"
+          },
+          {
+            id: 19, chunk: "第四段：北上连环自主项与终点停车（17~22）",
+            name: "右转（自主）", voice: null, silent: true, brake: true, signal: "right",
+            pos: { x: 551, y: 346 },
+            path: [[546, 386], [551, 370], [551, 346]],
+            roadInfo: "北向第3车道丁字口 → 自主右转进上方横路东行",
+            tip: "⚠️ 无语音提示！在最右侧第3道打右灯满3秒+点刹减速，右转进入上方横路南侧东行车道。"
+          },
+          {
+            id: 20, chunk: "第四段：北上连环自主项与终点停车（17~22）",
+            name: "公交站台（无提示）", voice: null, silent: true, brake: true, signal: null,
+            pos: { x: 620, y: 317 },
+            path: [[551, 346], [556, 322], [575, 317], [620, 317]],
+            roadInfo: "上方横路东行 · 公交站牌处",
+            tip: "⚠️ 无语音提示！右转进来紧接着就是公交车站，立刻主动点刹减速（17~20全是连环无提示项！）。"
+          },
+          {
+            id: 21, chunk: "第四段：北上连环自主项与终点停车（17~22）",
+            name: "路口直行（原图清单印右转自主）", voice: null, silent: true, brake: true, signal: null,
+            pos: { x: 695, y: 317 },
+            path: [[620, 317], [695, 317]],
+            roadInfo: "经过右侧竖向支路丁字口向东直行",
+            tip: "💡 原图轨迹明确标“前方路口直行”直奔终点（原图左上角文字误印为右转自主），过路口记得点刹观察！"
+          },
+          {
+            id: 22, chunk: "第四段：北上连环自主项与终点停车（17~22）",
+            name: "靠边停车", voice: "请靠边停车", silent: false, brake: true, signal: "right",
+            pos: { x: 895, y: 317 },
+            path: [[695, 317], [895, 317]],
+            roadInfo: "上方横路东端靠边停车区",
+            tip: "打右转向灯满3秒，平稳对边30cm内停车 → 拉手刹 → 回空档 → 松踏板 → 关灯完成考试！"
+          }
+        ]
+      },
+
+      3: {
+        id: 3,
+        name: "3号线",
+        theme: "#a855f7",
+        themeDark: "#7e22ce",
+        themeSoft: "#f3e8ff",
+        roadFill: "#c084fc",
+        roadBorder: "#7e22ce",
+        laneLine: "rgba(255,255,255,0.75)",
+        centerLine: "#fde047",
+        origImg: "assets/routes/route3.jpg",
+        startPos: { x: 86, y: 328, dir: "right" },
+        mnemonic: "【左路南下1~5】起步环岛右转南下 → 直线 → 直行点刹 → 左变道 → 掉头；【左路北返6~10】超车 → 自主加减档 → 斑马线点刹 → 学校点刹 → 环岛右转东行；【右路北上南收11~15】路口左转北上 → 公交点刹 → 顶部自主掉头 → 会车 → 靠边停车。",
+        landmarks: [
+          { x: 96, y: 292, text: "🚩 发车区", bg: "#ef4444", fg: "#fff" },
+          { x: 205, y: 305, text: "🔄 环岛", bg: "#581c87", fg: "#fff" },
+          { x: 325, y: 526, text: "🚶 人行横道(自主点刹)", bg: "#fef3c7", fg: "#92400e" },
+          { x: 295, y: 442, text: "🏫 学校(无提示)", bg: "#fef3c7", fg: "#92400e" },
+          { x: 890, y: 165, text: "🚌 公交站(自主点刹)", bg: "#fef3c7", fg: "#92400e" },
+          { x: 890, y: 68, text: "↩ 自主掉头", bg: "#fef3c7", fg: "#92400e" },
+          { x: 680, y: 205, text: "🏁 靠边停车", bg: "#0f172a", fg: "#fff" }
+        ],
+        steps: [
+          {
+            id: 1, chunk: "第一段：发车进环岛与南下掉头（1~5）",
+            name: "进出环岛右转", voice: "前方路口右转", silent: false, brake: true, signal: "right", roundaboutExit: true,
+            dotPos: { x: 136, y: 329 },
+            entryBrakeOffset: 56,
+            pos: { x: 174, y: 372 },
+            path: [[86, 328], [138, 330], [164, 346], [174, 372]],
+            roadInfo: "发车区起步 → 进环岛口前点刹 → 出环岛语音报完打右灯南行",
+            tip: "🔄 起步发车后在进环岛路口前点刹；出环岛听语音报完后再打右转向灯驶出，出路口不用点刹！"
+          },
+          {
+            id: 2, chunk: "第一段：发车进环岛与南下掉头（1~5）",
+            name: "直线行驶", voice: "请保持直线行驶", silent: false, brake: false, signal: null,
+            pos: { x: 174, y: 412 },
+            path: [[174, 372], [174, 412]],
+            roadInfo: "左侧主路南向外道",
+            tip: "出环岛迅速回正方向，目视远方轻扶方向盘保持直线行驶。"
+          },
+          {
+            id: 3, chunk: "第一段：发车进环岛与南下掉头（1~5）",
+            name: "路口直行，点刹", voice: "前方路口直行", silent: false, brake: true, signal: null,
+            pos: { x: 174, y: 456 },
+            path: [[174, 412], [174, 456]],
+            roadInfo: "左侧灰色路口北口斑马线前",
+            tip: "听到“前方路口直行”语音，在斑马线前点刹减速、左右观察后直行通过灰色路口。"
+          },
+          {
+            id: 4, chunk: "第一段：发车进环岛与南下掉头（1~5）",
+            name: "向左变更车道", voice: "请变更车道", silent: false, brake: false, signal: "left",
+            pos: { x: 182, y: 552 },
+            path: [[174, 456], [174, 535], [182, 552]],
+            roadInfo: "过灰色路口南行：外道 → 内道",
+            tip: "打左转向灯满3秒，观察左后视镜向左变入内侧车道，顺势准备前方掉头。"
+          },
+          {
+            id: 5, chunk: "第一段：发车进环岛与南下掉头（1~5）",
+            name: "掉头", voice: "请选择合适地点掉头", silent: false, brake: true, signal: "left",
+            pos: { x: 191, y: 634 },
+            path: [[182, 552], [191, 572], [191, 634]],
+            roadInfo: "左侧道路南端尽头掉头口",
+            tip: "听语音打左转向灯满3秒，减速观察安全后掉头驶入北向车道。"
+          },
+          {
+            id: 6, chunk: "第二段：左路北返过学校转东行（6~10）",
+            name: "超车", voice: "请超越前方车辆", silent: false, brake: false, signal: "left",
+            pos: { x: 215, y: 600 },
+            path: [[191, 634], [205, 650], [233, 636], [233, 616], [215, 600]],
+            roadInfo: "左路北向：第2道变内侧第1道 → 再回第2道",
+            tip: "刚掉头完很快播报超车！打左灯满3秒变内道，听“驶回原车道”再打右灯满3秒回中间直行道。"
+          },
+          {
+            id: 7, chunk: "第二段：左路北返过学校转东行（6~10）",
+            name: "加减档（自主）", voice: null, silent: true, brake: false, signal: null,
+            pos: { x: 233, y: 558 },
+            path: [[215, 600], [233, 582], [233, 558]],
+            roadInfo: "北行三车道拓宽段中间道",
+            tip: "⚠️ 无语音提示！原图第7项及右侧长直道均标有“自主加减档”，择宽敞直道平稳完成即可。"
+          },
+          {
+            id: 8, chunk: "第二段：左路北返过学校转东行（6~10）",
+            name: "人行横道（无提示）", voice: null, silent: true, brake: true, signal: null,
+            pos: { x: 233, y: 524 },
+            path: [[233, 558], [233, 524]],
+            roadInfo: "灰色路口南侧三车道斑马线前",
+            tip: "⚠️ 无语音提示！此处右侧拓宽为三车道，在中间直行道接近斑马线主动点刹减速！"
+          },
+          {
+            id: 9, chunk: "第二段：左路北返过学校转东行（6~10）",
+            name: "学校（无提示）", voice: null, silent: true, brake: true, signal: null,
+            pos: { x: 233, y: 442 },
+            path: [[233, 524], [233, 442]],
+            roadInfo: "穿过灰色路口后右侧学校区域",
+            tip: "⚠️ 无语音提示！过灰色路口紧接着右侧就是学校，别忘再次主动点刹减速！"
+          },
+          {
+            id: 10, chunk: "第二段：左路北返过学校转东行（6~10）",
+            name: "路口右转，点刹", voice: "前方路口右转", silent: false, brake: true, signal: "right", roundaboutExit: true,
+            dotPos: { x: 233, y: 378 },
+            entryBrakeOffset: 74,
+            pos: { x: 278, y: 337 },
+            path: [[233, 442], [233, 386], [245, 350], [278, 337]],
+            roadInfo: "进环岛南口前点刹 → 出环岛听语音报完打右灯 → 东行大道",
+            tip: "🔄 在进环岛南口斑马线前点刹减速；出环岛听语音报完后只打右转向灯驶出，出路口不用点刹！"
+          },
+          {
+            id: 11, chunk: "第三段：横穿东进与右路冲刺（11~15）",
+            name: "路口左转，点刹", voice: "前方路口左转", silent: false, brake: true, signal: "left",
+            pos: { x: 708, y: 332 },
+            path: [[278, 337], [475, 337], [540, 332], [708, 332]],
+            roadInfo: "中部大道过灰桥变为三车道 → 中间左转道绕黄点左转北行",
+            tip: "过中部灰桥后变为三车道（内侧两条均为左转道），听语音打左灯满3秒、点刹，绕路口中心黄点左转北上。"
+          },
+          {
+            id: 12, chunk: "第三段：横穿东进与右路冲刺（11~15）",
+            name: "公交站台（无提示）", voice: null, silent: true, brake: true, signal: null,
+            pos: { x: 806, y: 165 },
+            path: [[708, 332], [785, 328], [806, 295], [806, 165]],
+            roadInfo: "右侧大道北行 · 公交车站处",
+            tip: "⚠️ 无语音提示！北行经过右侧绿色标注“公交车站”时，务必主动点刹减速！"
+          },
+          {
+            id: 13, chunk: "第三段：横穿东进与右路冲刺（11~15）",
+            name: "自主掉头（自主）", voice: null, silent: true, brake: true, signal: "left",
+            pos: { x: 800, y: 76 },
+            path: [[806, 165], [800, 76]],
+            roadInfo: "右侧大道北端尽头掉头区",
+            tip: "⚠️ 无语音提示！接近北端尽头前主动打左转向灯满3秒、点刹减低档，选择虚线处自主掉头南行！"
+          },
+          {
+            id: 14, chunk: "第三段：横穿东进与右路冲刺（11~15）",
+            name: "会车", voice: "会车", silent: false, brake: false, signal: null,
+            pos: { x: 758, y: 132 },
+            path: [[800, 76], [785, 48], [758, 72], [758, 132]],
+            roadInfo: "右侧大道掉头后南行段",
+            tip: "掉头摆正车身后听到“会车”，稳住方向居中偏右行驶，为即将到来的靠边停车做准备。"
+          },
+          {
+            id: 15, chunk: "第三段：横穿东进与右路冲刺（11~15）",
+            name: "靠边停车", voice: "请靠边停车", silent: false, brake: true, signal: "right",
+            pos: { x: 756, y: 205 },
+            path: [[758, 132], [756, 205]],
+            roadInfo: "右侧大道南行外侧终点区",
+            tip: "打右转向灯满3秒，观察右后视镜对准路边30cm内平稳停住 → 拉手刹回空档 → 松踏板关灯！"
+          }
+        ]
+      }
+    };
+
+    /* =========================================================================
+       2. ROAD RENDERING & OFFSCREEN HIT-MASK FOR SNAKE MODE
+       ========================================================================= */
+
+    const canvas = document.getElementById("mapCanvas");
+    const ctx = canvas.getContext("2d");
+    if (!CanvasRenderingContext2D.prototype.roundRect) {
+      CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, r) {
+        const rad = Math.min(r || 0, Math.abs(w) / 2, Math.abs(h) / 2);
+        this.moveTo(x + rad, y);
+        this.arcTo(x + w, y, x + w, y + h, rad);
+        this.arcTo(x + w, y + h, x, y + h, rad);
+        this.arcTo(x, y + h, x, y, rad);
+        this.arcTo(x, y, x + w, y, rad);
+        this.closePath();
+      };
+    }
+    const W = 1000;
+    const H = 680;
+
+    // Offscreen canvas for O(1) road collision detection in Snake mode
+    const maskCanvas = document.createElement("canvas");
+    maskCanvas.width = W;
+    maskCanvas.height = H;
+    const maskCtx = maskCanvas.getContext("2d", { willReadFrequently: true });
+    let maskImageData = null;
+
+    function setupHiDPI() {
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = W * dpr;
+      canvas.height = H * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    setupHiDPI();
+    window.addEventListener("resize", setupHiDPI);
+
+    function drawZebra(c, x, y, w, h, verticalStripes) {
+      c.save();
+      c.fillStyle = "rgba(255,255,255,0.82)";
+      if (verticalStripes) {
+        const stripeW = 4, gap = 5;
+        for (let sx = x + 3; sx < x + w - 2; sx += stripeW + gap) {
+          c.fillRect(sx, y, stripeW, h);
+        }
+      } else {
+        const stripeH = 4, gap = 5;
+        for (let sy = y + 3; sy < y + h - 2; sy += stripeH + gap) {
+          c.fillRect(x, sy, w, stripeH);
+        }
+      }
+      c.restore();
+    }
+
+    function drawDashedLine(c, x1, y1, x2, y2, color, width = 1.6, dash = [8, 8]) {
+      c.save();
+      c.strokeStyle = color;
+      c.lineWidth = width;
+      c.setLineDash(dash);
+      c.beginPath();
+      c.moveTo(x1, y1);
+      c.lineTo(x2, y2);
+      c.stroke();
+      c.restore();
+    }
+
+    function drawSolidLine(c, x1, y1, x2, y2, color, width = 2.4) {
+      c.save();
+      c.strokeStyle = color;
+      c.lineWidth = width;
+      c.beginPath();
+      c.moveTo(x1, y1);
+      c.lineTo(x2, y2);
+      c.stroke();
+      c.restore();
+    }
+
+    // Draws white pavement directional arrows (straight, left, right, uturn)
+    function drawRoadArrow(c, x, y, angleRad, type = "straight") {
+      c.save();
+      c.translate(x, y);
+      c.rotate(angleRad);
+      c.strokeStyle = "rgba(255,255,255,0.78)";
+      c.fillStyle = "rgba(255,255,255,0.78)";
+      c.lineWidth = 1.6;
+      c.lineCap = "round";
+      if (type === "straight") {
+        c.beginPath(); c.moveTo(-6, 0); c.lineTo(5, 0); c.stroke();
+        c.beginPath(); c.moveTo(7, 0); c.lineTo(2.5, -3); c.lineTo(2.5, 3); c.closePath(); c.fill();
+      } else if (type === "left") {
+        c.beginPath(); c.moveTo(-6, 2); c.lineTo(1, 2); c.lineTo(1, -4); c.stroke();
+        c.beginPath(); c.moveTo(1, -7); c.lineTo(-2, -3); c.lineTo(4, -3); c.closePath(); c.fill();
+      } else if (type === "right") {
+        c.beginPath(); c.moveTo(-6, -2); c.lineTo(1, -2); c.lineTo(1, 4); c.stroke();
+        c.beginPath(); c.moveTo(1, 7); c.lineTo(-2, 3); c.lineTo(4, 3); c.closePath(); c.fill();
+      } else if (type === "uturn") {
+        c.beginPath(); c.moveTo(-5, 3); c.lineTo(2, 3); c.arc(2, 0, 3, Math.PI * 0.5, -Math.PI * 0.5, true); c.lineTo(-2, -3); c.stroke();
+        c.beginPath(); c.moveTo(-5, -3); c.lineTo(-1, -5.5); c.lineTo(-1, -0.5); c.closePath(); c.fill();
+      }
+      c.restore();
+    }
+
+    // Draws the road silhouette path onto any 2D context (used for both visuals & road mask)
+    function fillRoadShapes(c, routeId, fillColor, strokeColor) {
+      c.save();
+      c.fillStyle = fillColor;
+      c.strokeStyle = strokeColor || fillColor;
+      c.lineWidth = 4;
+
+      if (routeId === 1) {
+        // Main left vertical road + 3-lane intersection widenings + top horizontal + right branch
+        const rects = [
+          [248, 28, 84, 578],    // Left vertical avenue base
+          [232, 265, 22, 46],    // Left parking bay
+          [236, 486, 108, 68],   // Lower 3-lane wider bay section
+          [148, 58, 668, 76],    // Top horizontal avenue base
+          [332, 40, 145, 22],    // Top-left westbound 3-lane approach widening!
+          [662, 28, 76, 268],    // Right vertical branch
+          [290, 598, 208, 68]    // Bottom start horizontal road
+        ];
+        rects.forEach(([x, y, w, h]) => c.fillRect(x, y, w, h));
+
+        // Northbound 3-lane right-turn flare approaching top-left intersection (y=260 -> 134)
+        c.beginPath();
+        c.moveTo(332, 262);
+        c.lineTo(350, 228);
+        c.lineTo(350, 132);
+        c.lineTo(332, 132);
+        c.closePath();
+        c.fill();
+
+        // Westbound taper from 2 lanes to 3 lanes around x=477..510
+        c.beginPath();
+        c.moveTo(508, 58);
+        c.lineTo(476, 40);
+        c.lineTo(476, 58);
+        c.closePath();
+        c.fill();
+
+        // Smooth bottom curve
+        c.beginPath();
+        c.arc(332, 582, 84, Math.PI * 0.5, Math.PI);
+        c.lineTo(332, 582);
+        c.closePath();
+        c.fill();
+        c.fillRect(248, 560, 100, 96);
+      } else if (routeId === 2) {
+        // Full 3-lane-per-direction (双向六车道) main cross-avenues + 2-lane side streets!
+        const rects = [
+          [408, 30, 184, 38],    // North wide T-cap
+          [440, 65, 120, 602],   // Main vertical 6-lane avenue (3 lanes each side!)
+          [414, 262, 30, 36],    // West small stub
+          [115, 495, 782, 120],  // Main bottom horizontal 6-lane avenue (3 lanes each side!)
+          [55, 465, 72, 175],    // Far west end block
+          [711, 325, 48, 174],   // Right narrow 2-lane vertical street
+          [556, 281, 398, 48]    // Upper narrow 2-lane horizontal street (to Pull Over)
+        ];
+        rects.forEach(([x, y, w, h]) => c.fillRect(x, y, w, h));
+        // Central roundabout outer circle sized for 3-lane avenues
+        c.beginPath();
+        c.arc(500, 555, 76, 0, Math.PI * 2);
+        c.fill();
+      } else if (routeId === 3) {
+        const rects = [
+          [163, 160, 84, 502],   // Left vertical avenue
+          [245, 468, 72, 48],    // Grey intersection east stub
+          [65, 267, 105, 76],    // West start arm
+          [245, 251, 232, 98],   // Middle avenue left half (westbound 3 lanes + eastbound 2 lanes)
+          [475, 258, 62, 92],    // Middle grey bridge transition
+          [535, 265, 212, 94],   // Middle avenue right half (westbound 2 lanes + eastbound 3 lanes!)
+          [823, 265, 75, 80],    // Far east intersection stub
+          [745, 28, 80, 438]     // Right vertical avenue
+        ];
+        rects.forEach(([x, y, w, h]) => c.fillRect(x, y, w, h));
+
+        // 3-lane northbound flare right south of left grey intersection (y=595 -> 516)
+        c.beginPath();
+        c.moveTo(247, 598);
+        c.lineTo(259, 570);
+        c.lineTo(259, 514);
+        c.lineTo(247, 514);
+        c.closePath();
+        c.fill();
+
+        // Left roundabout outer circle
+        c.beginPath();
+        c.arc(205, 305, 62, 0, Math.PI * 2);
+        c.fill();
+      }
+      c.restore();
+    }
+
+    function rebuildRoadMask(routeId) {
+      maskCtx.fillStyle = "#000";
+      maskCtx.fillRect(0, 0, W, H);
+      fillRoadShapes(maskCtx, routeId, "#fff", "#fff");
+      maskCtx.fillStyle = "#000";
+      if (routeId === 2) {
+        maskCtx.beginPath();
+        maskCtx.arc(500, 555, 26, 0, Math.PI * 2);
+        maskCtx.fill();
+      } else if (routeId === 3) {
+        maskCtx.beginPath();
+        maskCtx.arc(205, 305, 20, 0, Math.PI * 2);
+        maskCtx.fill();
+      }
+      maskImageData = maskCtx.getImageData(0, 0, W, H).data;
+    }
+
+    function isOnRoad(x, y) {
+      const ix = Math.round(x);
+      const iy = Math.round(y);
+      if (ix < 6 || ix >= W - 6 || iy < 6 || iy >= H - 6 || !maskImageData) return false;
+      return maskImageData[(iy * W + ix) * 4] > 128;
+    }
+
+    function drawFlatMapBackground(route) {
+      // Subtle grid snake board background
+      ctx.fillStyle = "#f4f7fb";
+      ctx.fillRect(0, 0, W, H);
+
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.14)";
+      ctx.lineWidth = 1;
+      for (let gx = 0; gx <= W; gx += 25) {
+        ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke();
+      }
+      for (let gy = 0; gy <= H; gy += 25) {
+        ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke();
+      }
+
+      // Watermark route title like original sheet
+      ctx.save();
+      ctx.font = "800 58px 'PingFang SC', sans-serif";
+      ctx.fillStyle = "rgba(100, 116, 139, 0.13)";
+      if (route.id === 1) ctx.fillText("1 号 线", 65, 380);
+      if (route.id === 2) ctx.fillText("2 号 线", 790, 145);
+      if (route.id === 3) ctx.fillText("3 号 线", 365, 115);
+      ctx.restore();
+
+      // Road outer border shadow + fill
+      ctx.save();
+      ctx.shadowColor = "rgba(15, 23, 42, 0.12)";
+      ctx.shadowBlur = 8;
+      fillRoadShapes(ctx, route.id, route.roadBorder);
+      ctx.restore();
+
+      fillRoadShapes(ctx, route.id, route.roadFill);
+
+      // Route-specific road details (3-lane dividers, medians, arrows, crosswalks, roundabouts)
+      if (route.id === 1) {
+        // Grey intersection boxes
+        ctx.fillStyle = "#cbd5e1";
+        ctx.fillRect(248, 365, 84, 45);
+        ctx.fillRect(248, 58, 94, 76);
+        ctx.fillRect(662, 58, 76, 76);
+
+        // Yellow dot in top-left intersection
+        ctx.fillStyle = "#facc15";
+        ctx.beginPath(); ctx.arc(290, 96, 7, 0, Math.PI * 2); ctx.fill();
+
+        // Center dividers
+        drawSolidLine(ctx, 290, 140, 290, 353, route.centerLine, 2.5);
+        drawSolidLine(ctx, 290, 422, 290, 585, route.centerLine, 2.5);
+        drawSolidLine(ctx, 350, 96, 650, 96, route.centerLine, 2.5);
+        drawSolidLine(ctx, 700, 142, 700, 240, route.centerLine, 2.5);
+        drawSolidLine(ctx, 355, 632, 495, 632, "#ffffff", 4);
+
+        // Southbound 2-lane dashed divider + Northbound 2->3 lane dashed dividers!
+        drawDashedLine(ctx, 269, 142, 269, 353, route.laneLine);
+        drawDashedLine(ctx, 310, 142, 310, 353, route.laneLine);
+        drawDashedLine(ctx, 330, 142, 330, 236, route.laneLine); // 3rd right-turn lane divider!
+
+        // Lower wide 3-lane bay dividers
+        drawDashedLine(ctx, 269, 422, 269, 575, route.laneLine);
+        drawDashedLine(ctx, 252, 488, 252, 552, route.laneLine);
+        drawDashedLine(ctx, 311, 422, 311, 575, route.laneLine);
+        drawDashedLine(ctx, 328, 488, 328, 552, route.laneLine);
+
+        // Top horizontal avenue: 3 westbound lanes approaching top-left intersection!
+        drawDashedLine(ctx, 352, 78, 650, 78, route.laneLine);
+        drawDashedLine(ctx, 352, 59, 482, 59, route.laneLine);   // 3rd westbound lane divider!
+        drawDashedLine(ctx, 352, 115, 650, 115, route.laneLine);
+
+        // Right vertical branch dividers
+        drawDashedLine(ctx, 681, 142, 681, 265, route.laneLine);
+        drawDashedLine(ctx, 719, 142, 719, 265, route.laneLine);
+
+        // Painted 3-lane arrows approaching intersections
+        drawRoadArrow(ctx, 300, 156, -Math.PI / 2, "left");
+        drawRoadArrow(ctx, 320, 156, -Math.PI / 2, "straight");
+        drawRoadArrow(ctx, 340, 156, -Math.PI / 2, "right");
+        drawRoadArrow(ctx, 366, 87, Math.PI, "left");
+        drawRoadArrow(ctx, 366, 68, Math.PI, "left");
+        drawRoadArrow(ctx, 366, 50, Math.PI, "straight");
+
+        // Zebra crosswalks & straight-junction stop line
+        drawZebra(ctx, 248, 412, 84, 10, true);
+        drawSolidLine(ctx, 291, 336, 332, 336, "rgba(255,255,255,0.92)", 2.8);
+        drawZebra(ctx, 248, 134, 102, 10, true);
+        drawZebra(ctx, 342, 40, 10, 94, false);
+        drawZebra(ctx, 652, 58, 10, 76, false);
+        drawZebra(ctx, 662, 134, 76, 10, true);
+        drawZebra(ctx, 352, 598, 10, 68, false);
+
+        // Decorative bottom-left circle
+        ctx.strokeStyle = "#64748b";
+        ctx.lineWidth = 2;
+        ctx.fillStyle = "#fff";
+        ctx.beginPath(); ctx.arc(225, 636, 18, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+      } else if (route.id === 2) {
+        // Central Roundabout island + circular dashed ring
+        ctx.fillStyle = "#93c5fd";
+        ctx.strokeStyle = "#1d4ed8";
+        ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(500, 555, 28, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.save();
+        ctx.strokeStyle = route.laneLine;
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([7, 7]);
+        ctx.beginPath(); ctx.arc(500, 555, 51, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+
+        // North avenue median islands (with two U-turn gaps)
+        ctx.fillStyle = "#bfdbfe";
+        ctx.strokeStyle = "#2563eb";
+        ctx.lineWidth = 1.8;
+        ctx.beginPath(); ctx.roundRect(495, 96, 10, 48, 5); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.roundRect(495, 180, 10, 285, 5); ctx.fill(); ctx.stroke();
+
+        // West & East avenue median islands
+        ctx.beginPath(); ctx.roundRect(145, 550, 55, 10, 4); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.roundRect(262, 550, 152, 10, 4); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.roundRect(586, 550, 145, 10, 4); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.roundRect(765, 550, 125, 10, 4); ctx.fill(); ctx.stroke();
+
+        // Side streets dividers (2-lane narrow roads)
+        drawSolidLine(ctx, 564, 305, 710, 305, route.centerLine, 2);
+        drawSolidLine(ctx, 760, 305, 950, 305, route.centerLine, 2);
+        drawDashedLine(ctx, 735, 332, 735, 490, route.laneLine);
+
+        // MAIN VERTICAL AVENUE: 3 LANES EACH WAY (2 dashed lines per side!)
+        drawDashedLine(ctx, 458, 85, 458, 466, route.laneLine);
+        drawDashedLine(ctx, 476, 85, 476, 466, route.laneLine);
+        drawDashedLine(ctx, 524, 85, 524, 466, route.laneLine);
+        drawDashedLine(ctx, 542, 85, 542, 466, route.laneLine);
+        // South stub below roundabout: 3 lanes each way
+        drawSolidLine(ctx, 500, 636, 500, 666, route.centerLine, 2.4);
+        drawDashedLine(ctx, 458, 636, 458, 666, route.laneLine);
+        drawDashedLine(ctx, 476, 636, 476, 666, route.laneLine);
+        drawDashedLine(ctx, 524, 636, 524, 666, route.laneLine);
+        drawDashedLine(ctx, 542, 636, 542, 666, route.laneLine);
+
+        // MAIN HORIZONTAL AVENUE (WEST & EAST): 3 LANES EACH WAY (2 dashed lines per side!)
+        drawDashedLine(ctx, 140, 513, 414, 513, route.laneLine);
+        drawDashedLine(ctx, 140, 531, 414, 531, route.laneLine);
+        drawDashedLine(ctx, 140, 579, 414, 579, route.laneLine);
+        drawDashedLine(ctx, 140, 597, 414, 597, route.laneLine);
+
+        drawDashedLine(ctx, 586, 513, 890, 513, route.laneLine);
+        drawDashedLine(ctx, 586, 531, 890, 531, route.laneLine);
+        drawDashedLine(ctx, 586, 579, 890, 579, route.laneLine);
+        drawDashedLine(ctx, 586, 597, 890, 597, route.laneLine);
+
+        // Painted 3-lane pavement arrows matching original Route 2 diagram
+        drawRoadArrow(ctx, 515, 195, -Math.PI / 2, "uturn");
+        drawRoadArrow(ctx, 533, 195, -Math.PI / 2, "straight");
+        drawRoadArrow(ctx, 551, 195, -Math.PI / 2, "right");
+        drawRoadArrow(ctx, 800, 504, Math.PI, "right");
+        drawRoadArrow(ctx, 800, 522, Math.PI, "straight");
+        drawRoadArrow(ctx, 800, 540, Math.PI, "uturn");
+        drawRoadArrow(ctx, 165, 504, Math.PI, "right");
+        drawRoadArrow(ctx, 165, 540, Math.PI, "left");
+
+        // Crosswalks around roundabout
+        drawZebra(ctx, 440, 468, 120, 10, true);
+        drawZebra(ctx, 440, 632, 120, 10, true);
+        drawZebra(ctx, 414, 495, 10, 120, false);
+        drawZebra(ctx, 576, 495, 10, 120, false);
+
+      } else if (route.id === 3) {
+        // Grey boxes on Route 3
+        ctx.fillStyle = "#cbd5e1";
+        ctx.fillRect(163, 468, 84, 48);
+        ctx.fillRect(475, 258, 62, 92);
+        ctx.fillRect(745, 265, 80, 94);
+
+        // Yellow dot at right intersection center
+        ctx.fillStyle = "#facc15";
+        ctx.beginPath(); ctx.arc(785, 308, 7.5, 0, Math.PI * 2); ctx.fill();
+
+        // Left Roundabout center island + circular lane ring
+        ctx.fillStyle = "#e9d5ff";
+        ctx.strokeStyle = "#6b21a8";
+        ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(205, 305, 22, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.save();
+        ctx.strokeStyle = route.laneLine;
+        ctx.lineWidth = 1.4;
+        ctx.setLineDash([6, 6]);
+        ctx.beginPath(); ctx.arc(205, 305, 42, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+
+        // Medians & center lines
+        drawSolidLine(ctx, 205, 368, 205, 458, route.centerLine, 2.5);
+        drawSolidLine(ctx, 205, 526, 205, 622, route.centerLine, 2.5);
+        drawSolidLine(ctx, 70, 305, 140, 305, route.centerLine, 2.2);
+        drawSolidLine(ctx, 275, 305, 472, 305, route.centerLine, 2.4);
+        drawSolidLine(ctx, 540, 305, 735, 305, route.centerLine, 2.4);
+        drawSolidLine(ctx, 785, 78, 785, 255, route.centerLine, 2.4);
+
+        // Left vertical avenue dividers + 3-lane flare south of grey box!
+        drawDashedLine(ctx, 184, 370, 184, 458, route.laneLine);
+        drawDashedLine(ctx, 226, 370, 226, 458, route.laneLine);
+        drawDashedLine(ctx, 184, 526, 184, 635, route.laneLine);
+        drawDashedLine(ctx, 223, 526, 223, 635, route.laneLine);
+        drawDashedLine(ctx, 241, 526, 241, 578, route.laneLine); // 3rd northbound lane!
+
+        // Middle avenue LEFT half: 3 westbound lanes (upper) + 2 eastbound lanes (lower)
+        drawDashedLine(ctx, 275, 268, 470, 268, route.laneLine);
+        drawDashedLine(ctx, 275, 286, 470, 286, route.laneLine);
+        drawDashedLine(ctx, 275, 327, 470, 327, route.laneLine);
+
+        // Middle avenue RIGHT half: 2 westbound lanes (upper) + 3 eastbound lanes (lower, approaching #11 left turn!)
+        drawDashedLine(ctx, 540, 285, 735, 285, route.laneLine);
+        drawDashedLine(ctx, 540, 323, 735, 323, route.laneLine);
+        drawDashedLine(ctx, 540, 341, 735, 341, route.laneLine);
+
+        // Right vertical avenue dividers
+        drawDashedLine(ctx, 765, 68, 765, 255, route.laneLine);
+        drawDashedLine(ctx, 805, 68, 805, 255, route.laneLine);
+
+        // Painted 3-lane pavement arrows matching original Route 3 diagram
+        drawRoadArrow(ctx, 214, 538, -Math.PI / 2, "straight");
+        drawRoadArrow(ctx, 232, 538, -Math.PI / 2, "straight");
+        drawRoadArrow(ctx, 250, 538, -Math.PI / 2, "right");
+        drawRoadArrow(ctx, 718, 314, 0, "left");
+        drawRoadArrow(ctx, 718, 332, 0, "left");
+        drawRoadArrow(ctx, 718, 350, 0, "right");
+
+        // Zebra crosswalks
+        drawZebra(ctx, 163, 358, 84, 9, true);
+        drawZebra(ctx, 163, 459, 84, 9, true);
+        drawZebra(ctx, 163, 516, 96, 9, true);
+        drawZebra(ctx, 263, 251, 10, 98, false);
+        drawZebra(ctx, 735, 265, 10, 94, false);
+        drawZebra(ctx, 745, 255, 80, 10, true);
+      }
+    }
+
+    /* =========================================================================
+       3. APPLICATION STATE, MASTER TRACK & HORIZON FOG CANVAS
+       ========================================================================= */
+
+    // Offscreen fog canvas for Horizon Real-Time Local Vision (hides rest of map!)
+    const fogCanvas = document.createElement("canvas");
+    fogCanvas.width = W;
+    fogCanvas.height = H;
+    const fogCtx = fogCanvas.getContext("2d");
+
+    let state = {
+      routeId: 1,
+      mode: "demo",          // "demo" | "snake" | "quiz"
+      sideTab: "steps",
+      noGearShift: localStorage.getItem("agy_c2_nogear") === "1",
+      voiceOn: true,
+      pitfallHighlight: false,
+      showLabels: true,
+      mnemonicPeek: false,
+
+      // Demo state (slowed down for comfortable learning)
+      demoStepIdx: 0,
+      demoPlaying: false,
+      demoSpeed: 1.0,
+      demoSegProgress: 1.0,
+      demoPauseTimer: 0,
+
+      // Car visual state
+      carX: 455,
+      carY: 614,
+      carAngle: Math.PI,
+      camAngle: Math.PI,
+      brakeFlash: 0,
+      signalDir: null,       // "left" | "right" | null
+      gearNum: 1,
+      gearAnimTimer: 0,
+
+      // Horizon Real-Time Blind Self-Drive state ("snake" mode)
+      snakeCamMode: "headup",   // "headup" (Forza Horizon car-up) | "northup" (local fog north-up)
+      snakeSpeedIdx: 1,         // 0: 12km/h (14px/s), 1: 18km/h (20px/s), 2: 25km/h (29px/s)
+      snakeMoving: false,
+      snakeDist: 0,             // distance traveled along masterTrack
+      snakeTargetIdx: 0,        // current active exam step (0..N-1)
+      snakeAnnouncedIdx: -1,    // voice broadcast tracker
+      snakeOvertakeReturnAnnounced: false,
+      snakeQueuedAct: null,     // "left" | "right" | "uturn" | null
+      snakeDidBrake: false,     // tapped Space brake in current approach zone
+      snakeDidGear: false,      // tapped Gear shift in current zone
+      snakeBrakeSlowTimer: 0,
+      snakeLaneOffset: 0,       // smooth lateral lane offset before lane-change
+      snakeTargetLaneOffset: 0,
+      snakeAlertOpen: false,
+      snakeRewindDist: 0,
+      snakeScore: 100,
+      snakeLastVoiceTxt: "",
+      voiceSpeaking: false,
+      roundaboutVoiceDone: false,
+
+      // Blind Quiz state
+      quizIdx: 0,
+      quizMoving: false,
+      quizSegProg: 1.0,
+      quizScore: 100,
+      quizStreak: 0,
+      quizAnswered: false,
+      quizPeekTimer: 0
+    };
+
+    // Much slower, realistic exam speeds!
+    const SNAKE_SPEEDS = [
+      { label: "龟速(12km/h)", val: 14, kmh: 12 },
+      { label: "慢速(18km/h)", val: 20, kmh: 18 },
+      { label: "适中(25km/h)", val: 29, kmh: 25 }
+    ];
+
+    let masterTrack = null;
+
+    function getEffectiveRoute(rid) {
+      const raw = ROUTES[rid];
+      if (!state.noGearShift) return raw;
+
+      const filtered = [];
+      let pendingPath = null;
+      raw.steps.forEach((st) => {
+        if (st.name.includes("加减档")) {
+          pendingPath = pendingPath ? [...pendingPath, ...st.path.slice(1)] : [...st.path];
+        } else {
+          const prependedLen = pendingPath ? getSegmentMetrics(pendingPath).total : 0;
+          const mergedPath = pendingPath ? [...pendingPath, ...st.path.slice(1)] : st.path;
+          pendingPath = null;
+          filtered.push({
+            ...st,
+            id: filtered.length + 1,
+            chunk: st.chunk.replace(/（\d+~\d+）/g, ""),
+            tip: st.tip.replace(/（[^）]*加减档[^）]*）/g, ""),
+            entryBrakeOffset: st.entryBrakeOffset != null ? st.entryBrakeOffset + prependedLen : undefined,
+            path: mergedPath
+          });
+        }
+      });
+
+      return {
+        ...raw,
+        mnemonic: raw.mnemonic.replace(/自主加减档\s*→\s*/g, ""),
+        steps: filtered
+      };
+    }
+
+    function currentRoute() {
+      return getEffectiveRoute(state.routeId);
+    }
+
+    function classifyStepAction(step) {
+      const n = step.name;
+      if (n === "起步") return "start";
+      if (n.includes("靠边停车")) return "pull_over";
+      if (n.includes("超车")) return "overtake";
+      if (n.includes("加减档")) return "gear";
+      if (n.includes("掉头")) return "uturn";
+      if (n === "进出环岛") return "roundabout_north";
+      if (n.includes("向左变更车道")) return "lane_left";
+      if (n.includes("向右变更车道")) return "lane_right";
+      if (n.includes("路口直行")) return "brake_only";
+      if (n.includes("右转")) return "turn_right";
+      if (n.includes("左转")) return "turn_left";
+      if (step.brake) return "brake_only";
+      return "straight";
+    }
+
+    function actionHumanHint(actType, step) {
+      if (step.roundaboutExit) {
+        return "进环岛按「🦶 点刹」观察，听到出环岛语音播报完毕后，按「→ 右转/变道」打右转向灯驶出";
+      }
+      const map = {
+        start: "按「起步发车」或空格键起步",
+        pull_over: "按「→ 右转/变道」打右灯靠边 + 按「空格/点刹」减速停车",
+        overtake: "先按「← 左转/变道」超车，再听语音按「→」驶回原车道",
+        gear: "在此直道主动按「⚙️ 加减档」（键盘 ↑ / W / G）",
+        uturn: "提前按「↩ 掉头」（键盘 ↓ / S）" + (step.brake ? " + 按「🦶 点刹」减速" : ""),
+        roundabout_north: "进环岛按「🦶 点刹」+ 听到出环岛语音报完后按「→ 右转」打右灯驶出",
+        lane_left: "按「← 左转/变道」（键盘 ← / A）向左变道",
+        lane_right: "按「→ 右转/变道」（键盘 → / D）向右变道",
+        turn_left: "在路口前按「← 左转/变道」" + (step.brake ? " + 按「🦶 点刹」减速" : ""),
+        turn_right: "在路口前按「→ 右转/变道」" + (step.brake ? " + 按「🦶 点刹」减速" : ""),
+        brake_only: "在通过前主动按「🦶 点刹减速」（空格 / 轻点路面）",
+        straight: "稳住方向保持本车道直行"
+      };
+      return map[actType] || step.tip;
+    }
+
+    function buildMasterTrack(route) {
+      const segs = [];
+      const meta = [];
+      let cum = 0;
+
+      route.steps.forEach((step, idx) => {
+        const startDist = cum;
+        const pts = step.path;
+        for (let i = 1; i < pts.length; i++) {
+          const x1 = pts[i - 1][0], y1 = pts[i - 1][1];
+          const x2 = pts[i][0], y2 = pts[i][1];
+          const len = Math.hypot(x2 - x1, y2 - y1);
+          if (len > 0.05) {
+            segs.push({ x1, y1, x2, y2, len, start: cum, angle: Math.atan2(y2 - y1, x2 - x1) });
+            cum += len;
+          }
+        }
+        const endDist = cum;
+        const actionType = classifyStepAction(step);
+        const leadDist = step.roundaboutExit ? 64 : 78;
+        const entryBrakeDist = (step.brake && step.entryBrakeOffset != null)
+          ? Math.min(endDist, startDist + step.entryBrakeOffset)
+          : null;
+        meta.push({
+          idx,
+          step,
+          actionType,
+          startDist,
+          endDist,
+          entryBrakeDist,
+          announceDist: Math.max(startDist + 8, endDist - leadDist),
+          deadlineDist: endDist
+        });
+      });
+
+      const totalLen = cum;
+      meta.forEach(m => {
+        if (m.actionType === "start") {
+          m.deadlineDist = Math.min(totalLen, m.endDist + 2);
+        } else if (m.step.roundaboutExit) {
+          // Extra room after roundabout exit curve so player comfortably signals AFTER voice finishes!
+          m.deadlineDist = Math.min(totalLen, m.endDist + 22);
+        } else if (["turn_left", "turn_right", "roundabout_north", "uturn"].includes(m.actionType)) {
+          m.deadlineDist = Math.min(totalLen, m.endDist + 15);
+        } else if (m.actionType === "pull_over") {
+          m.deadlineDist = Math.max(0, totalLen - 1);
+        } else {
+          m.deadlineDist = Math.min(totalLen, m.endDist + 10);
+        }
+      });
+
+      return { segs, meta, totalLen };
+    }
+
+    function sampleMasterAtDist(dist) {
+      if (!masterTrack || masterTrack.segs.length === 0) return { x: 0, y: 0, angle: 0 };
+      const d = Math.max(0, Math.min(masterTrack.totalLen, dist));
+      for (let i = 0; i < masterTrack.segs.length; i++) {
+        const s = masterTrack.segs[i];
+        if (d <= s.start + s.len || i === masterTrack.segs.length - 1) {
+          const t = s.len > 0 ? (d - s.start) / s.len : 1;
+          return {
+            x: s.x1 + (s.x2 - s.x1) * t,
+            y: s.y1 + (s.y2 - s.y1) * t,
+            angle: s.angle
+          };
+        }
+      }
+      const last = masterTrack.segs[masterTrack.segs.length - 1];
+      return { x: last.x2, y: last.y2, angle: last.angle };
+    }
+
+    // Build flattened polyline with cumulative lengths for smooth interpolation (Demo & Quiz)
+    function getSegmentMetrics(pts) {
+      const segs = [];
+      let total = 0;
+      for (let i = 1; i < pts.length; i++) {
+        const dx = pts[i][0] - pts[i - 1][0];
+        const dy = pts[i][1] - pts[i - 1][1];
+        const len = Math.hypot(dx, dy);
+        segs.push({ x1: pts[i - 1][0], y1: pts[i - 1][1], x2: pts[i][0], y2: pts[i][1], len, start: total });
+        total += len;
+      }
+      return { segs, total };
+    }
+
+    function samplePath(pts, t) {
+      if (!pts || pts.length === 0) return { x: 0, y: 0, angle: 0 };
+      if (pts.length === 1) return { x: pts[0][0], y: pts[0][1], angle: 0 };
+      const { segs, total } = getSegmentMetrics(pts);
+      if (total < 0.01) return { x: pts[pts.length - 1][0], y: pts[pts.length - 1][1], angle: 0 };
+      const targetDist = Math.max(0, Math.min(1, t)) * total;
+      for (let i = 0; i < segs.length; i++) {
+        const s = segs[i];
+        if (targetDist <= s.start + s.len || i === segs.length - 1) {
+          const localT = s.len > 0 ? (targetDist - s.start) / s.len : 1;
+          return {
+            x: s.x1 + (s.x2 - s.x1) * localT,
+            y: s.y1 + (s.y2 - s.y1) * localT,
+            angle: Math.atan2(s.y2 - s.y1, s.x2 - s.x1)
+          };
+        }
+      }
+      return { x: pts[pts.length - 1][0], y: pts[pts.length - 1][1], angle: 0 };
+    }
+
+    function shortestAngleDiff(target, current) {
+      let d = (target - current) % (Math.PI * 2);
+      if (d > Math.PI) d -= Math.PI * 2;
+      if (d < -Math.PI) d += Math.PI * 2;
+      return d;
+    }
+
+    /* =========================================================================
+       4. AUDIO & VOICE SYNTHESIS (SIMULATED EXAM BROADCAST + RETRO CHIMES)
+       ========================================================================= */
+
+    let audioCtx = null;
+    function ensureAudio() {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+      }
+      if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+    }
+
+    function playTone(freq = 660, duration = 0.09, type = "sine", secondFreq = null) {
+      if (!state.voiceOn) return;
+      try {
+        ensureAudio();
+        if (!audioCtx) return;
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        if (secondFreq) osc.frequency.setValueAtTime(secondFreq, now + duration * 0.5);
+        gain.gain.setValueAtTime(0.11, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + duration);
+      } catch (e) {}
+    }
+
+    let voiceDoneTimer = null;
+    function speakTextOnly(txt, onDone = null) {
+      clearTimeout(voiceDoneTimer);
+      state.voiceSpeaking = true;
+      voiceDoneTimer = setTimeout(() => {
+        if (state.voiceSpeaking) {
+          state.voiceSpeaking = false;
+          if (onDone) onDone();
+        }
+      }, 1300);
+
+      if (!state.voiceOn || !txt) return;
+      if ("speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+        playTone(587, 0.09, "triangle", 784);
+        const u = new SpeechSynthesisUtterance(txt);
+        u.lang = "zh-CN";
+        u.rate = 1.06;
+        u.onend = () => {
+          clearTimeout(voiceDoneTimer);
+          if (state.voiceSpeaking) {
+            state.voiceSpeaking = false;
+            if (onDone) onDone();
+          }
+        };
+        window.speechSynthesis.speak(u);
+      }
+    }
+
+    function speakStep(step) {
+      if (!state.voiceOn) return;
+      if (step.voice) {
+        speakTextOnly(step.voice);
+      } else {
+        playTone(880, 0.14, "sine", 1174);
+      }
+    }
+
+    let toastTimer = null;
+    function showToast(msg, duration = 2200) {
+      const el = document.getElementById("canvasToast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove("show"), duration);
+    }
+
+    /* =========================================================================
+       5. UI SYNCHRONIZATION (HUD, CHECKLIST, PITFALLS, ZERO-SPOILER LOCKS)
+       ========================================================================= */
+
+    function applyThemeColors() {
+      const r = currentRoute();
+      document.documentElement.style.setProperty("--accent", r.themeDark);
+      document.documentElement.style.setProperty("--accent-soft", r.themeSoft);
+      document.getElementById("brandIcon").style.background = r.themeDark;
+    }
+
+    function renderBadgesHTML(step) {
+      let html = "";
+      if (step.roundaboutExit) {
+        html += `<span class="badge badge-voice">🔊 出环岛播报："${step.voice}"</span>`;
+        html += `<span class="badge badge-signal">💡 报完再打右灯</span>`;
+      } else if (step.silent) {
+        html += `<span class="badge badge-silent">⚡ 无语音提示/自主</span>`;
+      } else if (step.voice) {
+        html += `<span class="badge badge-voice">🔊 "${step.voice}"</span>`;
+      }
+      if (step.brake) {
+        html += `<span class="badge badge-brake">🦶 必点刹</span>`;
+      }
+      if (!step.roundaboutExit && step.signal === "left") {
+        html += `<span class="badge badge-signal">💡 左转向灯≥3秒</span>`;
+      } else if (!step.roundaboutExit && step.signal === "right") {
+        html += `<span class="badge badge-signal">💡 右转向灯≥3秒</span>`;
+      }
+      return html;
+    }
+
+    function syncQueuedButtonsUI() {
+      document.getElementById("btnActLeft").classList.toggle("active-queued", state.snakeQueuedAct === "left");
+      document.getElementById("btnActRight").classList.toggle("active-queued", state.snakeQueuedAct === "right");
+      document.getElementById("btnActUturn").classList.toggle("active-queued", state.snakeQueuedAct === "uturn");
+
+      const spBtn = document.getElementById("btnSnakeStartPause");
+      if (state.snakeTargetIdx >= currentRoute().steps.length) {
+        spBtn.textContent = "🏁 已完赛";
+      } else if (!state.snakeMoving) {
+        spBtn.textContent = state.snakeDist < 2 ? "▶ 起步发车" : "▶ 继续行驶";
+      } else {
+        spBtn.textContent = "⏸ 暂停思考";
+      }
+    }
+
+    function updateHUD() {
+      const r = currentRoute();
+      const total = r.steps.length;
+
+      if (state.mode === "demo") {
+        const step = r.steps[state.demoStepIdx];
+        document.getElementById("hudStepNum").textContent = step.id;
+        document.getElementById("hudRouteMeta").textContent = `${r.name} · 第 ${step.id} / ${total} 项 · ${step.roadInfo}`;
+        document.getElementById("hudStepTitle").textContent = step.name;
+        document.getElementById("hudBadges").innerHTML = renderBadgesHTML(step);
+        document.getElementById("hudTip").textContent = step.tip;
+        document.getElementById("hudScore").textContent = "100";
+        document.getElementById("hudScore").className = "stat-val good";
+        document.getElementById("hudScoreLbl").textContent = "标准演示";
+        document.getElementById("hudSnakeLen").textContent = `${step.id}/${total}`;
+      } else if (state.mode === "snake") {
+        // ZERO SPOILERS in Self-Drive mode! Only show real-time exam broadcast & completed count!
+        const finished = state.snakeTargetIdx >= total;
+        document.getElementById("hudStepNum").textContent = finished ? "🏁" : (state.snakeMoving ? "🚗" : "🅿️");
+        document.getElementById("hudRouteMeta").textContent = `${r.name} · 地平线实景盲开（无地图剧透） · 已通过 ${state.snakeTargetIdx} / ${total} 项`;
+
+        if (finished) {
+          document.getElementById("hudStepTitle").textContent = `🎉 恭喜实景盲开完成 ${r.name} 全部项目！`;
+          document.getElementById("hudBadges").innerHTML = `<span class="badge badge-voice">🏆 最终得分 ${state.snakeScore} 分</span>`;
+          document.getElementById("hudTip").textContent = "点击下方「↺ 重头开考」或切换下一条路线继续巩固肌肉记忆！";
+        } else if (!state.snakeMoving && state.snakeDist < 2) {
+          document.getElementById("hudStepTitle").textContent = "发车区待命：点击「起步发车」或按空格开始";
+          document.getElementById("hudBadges").innerHTML = `<span class="badge badge-silent">🙈 全图已隐藏 · 仅显示车前视野</span>`;
+          document.getElementById("hudTip").textContent = "实考规则：有语音的项目会播报语音；无提示项目（学校/公交/斑马线/自主转向变道加减档）全靠自己看路回忆操作！";
+        } else {
+          document.getElementById("hudStepTitle").textContent = state.snakeLastVoiceTxt
+            ? `🔊 考场语音：“${state.snakeLastVoiceTxt}”`
+            : "🤫 当前无语音提示 · 观察车前道路凭记忆操作";
+          let statusBadges = "";
+          if (state.snakeQueuedAct === "left") statusBadges += `<span class="badge badge-signal">💡 已打左灯：准备左变道/左转</span>`;
+          if (state.snakeQueuedAct === "right") statusBadges += `<span class="badge badge-signal">💡 已打右灯：准备右变道/右转</span>`;
+          if (state.snakeQueuedAct === "uturn") statusBadges += `<span class="badge badge-signal">💡 已打左灯：准备掉头</span>`;
+          if (state.snakeDidBrake) statusBadges += `<span class="badge badge-brake">🦶 已点刹减速</span>`;
+          if (!state.noGearShift && state.snakeDidGear) statusBadges += `<span class="badge badge-voice">⚙️ 已做加减档</span>`;
+          if (!statusBadges) statusBadges = `<span class="badge badge-silent">👀 注视前方视野 · 遇路口/标志及时按键</span>`;
+          document.getElementById("hudBadges").innerHTML = statusBadges;
+          document.getElementById("hudTip").textContent = state.noGearShift
+            ? "自动挡(已取消加减档)｜键盘：←左转/变道 · →右转/变道 · ↓掉头 · 空格点刹 ｜ 手机：点下方按钮或路面滑动"
+            : "键盘：←左转/变道 · →右转/变道 · ↓掉头 · 空格点刹 · ↑/G加减档 ｜ 手机：点下方大按钮或在路面滑动";
+        }
+
+        const scEl = document.getElementById("hudScore");
+        scEl.textContent = state.snakeScore;
+        scEl.className = "stat-val " + (state.snakeScore >= 90 ? "good" : "bad");
+        document.getElementById("hudScoreLbl").textContent = "考场得分";
+        document.getElementById("hudSnakeLen").textContent = `${state.snakeTargetIdx}/${total}`;
+        syncQueuedButtonsUI();
+      } else if (state.mode === "quiz") {
+        const finished = state.quizIdx >= total;
+        const idx = Math.min(state.quizIdx, total - 1);
+        const step = r.steps[idx];
+        document.getElementById("hudStepNum").textContent = finished ? "🏆" : step.id;
+        document.getElementById("hudRouteMeta").textContent = `${r.name} · 盲测默写第 ${idx + 1} / ${total} 关`;
+        document.getElementById("hudStepTitle").textContent = finished
+          ? `盲测完成！最终得分 ${state.quizScore} 分`
+          : (state.quizAnswered ? step.name : "❓ 请判断当前位置考场动作");
+        document.getElementById("hudBadges").innerHTML = state.quizAnswered ? renderBadgesHTML(step) : `<span class="badge badge-silent">🧠 地图标签已隐藏 · 凭路线位置回忆项目</span>`;
+        document.getElementById("hudTip").textContent = state.quizAnswered
+          ? step.tip
+          : `当前路段：${step.roadInfo} —— 请在地图弹窗中选择正确动作！`;
+        const scEl = document.getElementById("hudScore");
+        scEl.textContent = state.quizScore;
+        scEl.className = "stat-val " + (state.quizScore >= 90 ? "good" : "bad");
+        document.getElementById("hudScoreLbl").textContent = "盲测考分";
+        document.getElementById("hudSnakeLen").textContent = `${state.quizIdx}/${total}`;
+      }
+    }
+
+    function renderSidebar() {
+      const r = currentRoute();
+      const silentSteps = r.steps.filter(s => s.silent);
+      const brakeSteps = r.steps.filter(s => s.brake);
+
+      const hideSpoilers = (state.mode === "snake" || state.mode === "quiz");
+      const mnemEl = document.getElementById("mnemonicText");
+      document.getElementById("mnemonicTitle").textContent = hideSpoilers
+        ? `🙈 ${r.name} · 口诀已防剧透遮挡（点击切换显示）`
+        : `🧠 ${r.name} · 分段速记口诀`;
+      document.getElementById("silentCountTag").textContent = `⚡含 ${silentSteps.length} 个无提示项`;
+      mnemEl.textContent = r.mnemonic;
+      mnemEl.classList.toggle("blurred", hideSpoilers && !state.mnemonicPeek);
+
+      // Render Checklist grouped by chunk (future items locked in Snake & Quiz so no spoilers!)
+      const container = document.getElementById("stepListContainer");
+      let html = "";
+      let lastChunk = "";
+
+      r.steps.forEach((step, idx) => {
+        if (step.chunk !== lastChunk) {
+          if (lastChunk !== "") html += `</div>`;
+          const maskedChunk = hideSpoilers ? `第 ${step.chunk.slice(1, 2)} 赛段` : step.chunk;
+          html += `<div class="chunk-header">${maskedChunk}</div><div class="step-list">`;
+          lastChunk = step.chunk;
+        }
+
+        let statusCls = "";
+        let locked = false;
+        if (state.mode === "demo") {
+          if (idx < state.demoStepIdx) statusCls = "done";
+          else if (idx === state.demoStepIdx) statusCls = "current";
+        } else if (state.mode === "snake") {
+          if (idx < state.snakeTargetIdx) statusCls = "done";
+          else if (idx === state.snakeTargetIdx) { statusCls = "current"; locked = true; }
+          else locked = true;
+        } else if (state.mode === "quiz") {
+          if (idx < state.quizIdx || (idx === state.quizIdx && state.quizAnswered)) statusCls = "done";
+          else if (idx === state.quizIdx) { statusCls = "current"; locked = true; }
+          else locked = true;
+        }
+
+        const miniBadges = locked
+          ? `<span class="badge badge-silent">🔒 待行驶解锁</span>`
+          : `${step.silent ? `<span class="badge badge-silent">⚡自主</span>` : `<span class="badge badge-voice">🔊语音</span>`}${step.brake ? `<span class="badge badge-brake">🦶点刹</span>` : ""}`;
+
+        html += `
+          <div class="step-item ${statusCls}" data-stepidx="${idx}">
+            <div class="step-idx">${locked ? "?" : step.id}</div>
+            <div class="step-body">
+              <div class="step-name-row">
+                <span class="step-name">${locked ? `第 ${step.id} 项 · 凭记忆向前行驶解锁` : step.name}</span>
+                <div class="step-badges">${miniBadges}</div>
+              </div>
+              <div class="step-sub">${locked ? "已隐藏路线提示，专心观察前方视野" : step.tip}</div>
+            </div>
+          </div>
+        `;
+      });
+      if (lastChunk !== "") html += `</div>`;
+      container.innerHTML = html;
+
+      container.querySelectorAll(".step-item").forEach(el => {
+        el.addEventListener("click", () => {
+          const idx = parseInt(el.dataset.stepidx, 10);
+          if (state.mode === "demo") {
+            jumpToDemoStep(idx, true);
+          } else {
+            showToast("背图模式下已锁定剧透；如需看全图讲解可切回「🎬 顺序演练」");
+          }
+        });
+      });
+
+      const curEl = container.querySelector(".step-item.current");
+      if (curEl) curEl.scrollIntoView({ block: "nearest", behavior: "smooth" });
+
+      // Render Pitfalls Tab
+      const pitContainer = document.getElementById("pitfallContainer");
+      pitContainer.innerHTML = `
+        <div class="pitfall-card">
+          <h4>⚡ ${r.name} 必背「无语音提示 / 自主项」（共 ${silentSteps.length} 处）</h4>
+          <ul>
+            ${silentSteps.map(s => `<li><strong>第 ${s.id} 项 · ${s.name}</strong>：位于${s.roadInfo}${s.brake ? "（<strong style='color:#dc2626'>必踩点刹</strong>）" : ""}</li>`).join("")}
+          </ul>
+        </div>
+        <div class="rule-card">
+          <h4>🦶 ${r.name} 全部「点刹减速」点位汇总（共 ${brakeSteps.length} 处）</h4>
+          <ul>
+            ${brakeSteps.map(s => `<li>第 ${s.id} 项：<strong>${s.name}</strong> ${s.silent ? "<span style='color:#d97706'>(无语音！看标志主动踩)</span>" : "(听语音踩)"}</li>`).join("")}
+          </ul>
+        </div>
+        <div class="rule-card">
+          <h4>🛡️ 科目三通用防扣100分铁律</h4>
+          <ul>
+            <li><strong>环岛出岛铁律</strong>：出环岛有语音播报，<strong>等语音播报完毕后再打右转向灯</strong>驶出即可，不用提前抢打！</li>
+            <li><strong>转向灯铁律</strong>：起步、变道、超车、掉头、转弯、靠边停车，打灯后心里默数“1001、1002、1003、1004”满3秒再动方向盘！</li>
+            <li><strong>点刹铁律（进踩出不踩）</strong>：<strong>进路口、进环岛前</strong>以及人行横道、学校、公交站必须点刹减速（≤30km/h）；<strong>出路口、出环岛不用点刹</strong>！</li>
+            <li><strong>超车双动作</strong>：超车不是变一次道就完事，必须等播报“请驶回原车道”再打右灯满3秒回原道。</li>
+            ${state.noGearShift ? "" : "<li><strong>加减档不低头</strong>：换档动作干脆，严禁低头看档杆，离合油门配合平顺。</li>"}
+          </ul>
+        </div>
+      `;
+    }
+
+    /* =========================================================================
+       6. THREE MODES LOGIC: DEMO / HORIZON BLIND SELF-DRIVE / BLIND QUIZ
+       ========================================================================= */
+
+    function jumpToDemoStep(idx, speak = true) {
+      const r = currentRoute();
+      state.demoStepIdx = Math.max(0, Math.min(r.steps.length - 1, idx));
+      state.demoPlaying = false;
+      updatePlayBtnLabel();
+      const step = r.steps[state.demoStepIdx];
+      const endSample = samplePath(step.path, 1);
+      state.carX = endSample.x;
+      state.carY = endSample.y;
+      state.carAngle = endSample.angle;
+      state.demoSegProgress = 1;
+      state.signalDir = step.signal;
+      if (step.brake) state.brakeFlash = 0.9;
+      if (speak) speakStep(step);
+      updateHUD();
+      renderSidebar();
+    }
+
+    function stepDemoDelta(delta) {
+      const r = currentRoute();
+      const next = state.demoStepIdx + delta;
+      if (next < 0 || next >= r.steps.length) return;
+      state.demoPlaying = false;
+      updatePlayBtnLabel();
+      state.demoStepIdx = next;
+      const step = r.steps[next];
+      state.demoSegProgress = 0;
+      state.signalDir = step.signal;
+      speakStep(step);
+      updateHUD();
+      renderSidebar();
+    }
+
+    function toggleDemoPlay() {
+      const r = currentRoute();
+      if (!state.demoPlaying && state.demoStepIdx >= r.steps.length - 1 && state.demoSegProgress >= 1) {
+        state.demoStepIdx = 0;
+        state.demoSegProgress = 0;
+        speakStep(r.steps[0]);
+      }
+      state.demoPlaying = !state.demoPlaying;
+      if (state.demoPlaying && state.demoSegProgress >= 1 && state.demoStepIdx < r.steps.length - 1) {
+        state.demoStepIdx++;
+        state.demoSegProgress = 0;
+        const step = r.steps[state.demoStepIdx];
+        state.signalDir = step.signal;
+        speakStep(step);
+      }
+      updatePlayBtnLabel();
+      updateHUD();
+      renderSidebar();
+    }
+
+    function updatePlayBtnLabel() {
+      const btn = document.getElementById("btnPlayPause");
+      btn.textContent = state.demoPlaying ? "⏸ 暂停跟车" : "▶ 自动跟车";
+    }
+
+    // ---- HORIZON REAL-TIME BLIND SELF-DRIVE MODE ("snake") ----
+    function closeDriveAlert() {
+      state.snakeAlertOpen = false;
+      document.getElementById("driveAlertOverlay").classList.remove("active");
+    }
+
+    function openDriveAlert(title, desc, rewindDist) {
+      state.snakeMoving = false;
+      state.snakeAlertOpen = true;
+      state.snakeRewindDist = Math.max(0, rewindDist);
+      state.snakeScore = Math.max(0, state.snakeScore - 10);
+      playTone(250, 0.18, "sawtooth", 190);
+      document.getElementById("driveAlertTitle").textContent = title;
+      document.getElementById("driveAlertDesc").innerHTML = desc;
+      document.getElementById("driveAlertOverlay").classList.add("active");
+      updateHUD();
+    }
+
+    function setupStepApproachOffset(stepIdx) {
+      state.snakeQueuedAct = null;
+      state.snakeDidBrake = false;
+      state.snakeDidGear = false;
+      state.snakeOvertakeReturnAnnounced = false;
+      state.snakeLastVoiceTxt = "";
+      state.roundaboutVoiceDone = false;
+      state.voiceSpeaking = false;
+      state.entryBrakeChecked = false;
+
+      if (!masterTrack || stepIdx >= masterTrack.meta.length) {
+        state.snakeTargetLaneOffset = 0;
+        return;
+      }
+      const act = masterTrack.meta[stepIdx].actionType;
+      if (act === "lane_left") state.snakeTargetLaneOffset = 14;
+      else if (act === "lane_right") state.snakeTargetLaneOffset = -14;
+      else state.snakeTargetLaneOffset = 0;
+    }
+
+    function initSnakeMode() {
+      const r = currentRoute();
+      masterTrack = buildMasterTrack(r);
+      closeDriveAlert();
+
+      state.snakeDist = 0;
+      state.snakeTargetIdx = 0;
+      state.snakeAnnouncedIdx = -1;
+      state.snakeMoving = false;
+      state.snakeScore = 100;
+      state.snakeLaneOffset = 0;
+      state.gearNum = 1;
+      setupStepApproachOffset(0);
+
+      const s0 = sampleMasterAtDist(0);
+      state.carX = s0.x;
+      state.carY = s0.y;
+      state.carAngle = s0.angle;
+      state.camAngle = s0.angle;
+      state.signalDir = null;
+
+      updateHUD();
+      renderSidebar();
+      showToast("🚗 地平线盲开模式：无路线图剧透！点击「起步发车」或按空格开始", 2800);
+    }
+
+    function toggleSnakeStartPause() {
+      if (state.mode !== "snake" || state.snakeAlertOpen) return;
+      const r = currentRoute();
+      if (state.snakeTargetIdx >= r.steps.length) {
+        initSnakeMode();
+        return;
+      }
+
+      if (!state.snakeMoving && state.snakeDist < 2) {
+        state.snakeMoving = true;
+        state.signalDir = "left";
+        const firstMeta = masterTrack.meta[0];
+        if (firstMeta.actionType === "start") {
+          speakStep(firstMeta.step);
+          state.snakeLastVoiceTxt = firstMeta.step.voice || "";
+          state.snakeTargetIdx = 1;
+          state.snakeAnnouncedIdx = 0;
+          setupStepApproachOffset(1);
+          showToast("✅ #1 起步完成！观察前方道路准备下一项", 2000);
+          renderSidebar();
+        } else {
+          // Route 3 #1: 起步发车后即将进入环岛，留待进入环岛后触发出环岛语音播报！
+          speakTextOnly("开始起步");
+          state.snakeLastVoiceTxt = "开始起步";
+          state.snakeAnnouncedIdx = -1;
+          showToast("🚗 已起步！前方进环岛，等听到出环岛语音报完后再打右灯！", 2400);
+        }
+      } else {
+        state.snakeMoving = !state.snakeMoving;
+      }
+      updateHUD();
+    }
+
+    function performSnakeAction(act) {
+      if (state.mode !== "snake") return;
+      if (act === "gear" && state.noGearShift) {
+        if (!state.snakeMoving && !state.snakeAlertOpen) toggleSnakeStartPause();
+        return;
+      }
+      if (state.snakeAlertOpen) {
+        if (act === "brake") rewindSnakeStep();
+        return;
+      }
+      const r = currentRoute();
+      if (state.snakeTargetIdx >= r.steps.length) return;
+
+      if (!state.snakeMoving && state.snakeDist < 2) {
+        toggleSnakeStartPause();
+        if (act === "brake") return;
+      } else if (!state.snakeMoving) {
+        state.snakeMoving = true;
+      }
+
+      const curMeta = masterTrack.meta[state.snakeTargetIdx];
+
+      if (act === "brake") {
+        state.brakeFlash = 1.0;
+        state.snakeBrakeSlowTimer = 0.65;
+        const targetBrakeDist = curMeta.entryBrakeDist != null ? curMeta.entryBrakeDist : curMeta.deadlineDist;
+        if (targetBrakeDist - state.snakeDist <= 125 && state.snakeDist <= targetBrakeDist + 12) {
+          state.snakeDidBrake = true;
+        }
+        playTone(520, 0.07, "square");
+        showToast("🦶 点刹减速（车速 ≤30km/h）", 1100);
+      } else if (act === "gear") {
+        state.snakeDidGear = true;
+        state.gearAnimTimer = 1.2;
+        state.gearNum = state.gearNum === 2 ? 3 : 2;
+        playTone(620, 0.08, "triangle", 820);
+        if (curMeta.actionType === "gear" && curMeta.deadlineDist - state.snakeDist <= 135) {
+          completeCurrentSnakeStep("⚙️ 完美完成自主加减档！");
+          return;
+        } else {
+          showToast("⚙️ 已执行加减档操作", 1100);
+        }
+      } else if (act === "left") {
+        state.signalDir = "left";
+        state.snakeQueuedAct = "left";
+        if (curMeta.actionType === "lane_left" && curMeta.deadlineDist - state.snakeDist <= 115) {
+          state.snakeTargetLaneOffset = 0;
+        }
+        playTone(480, 0.06, "sine");
+        showToast("↰ 已打左转向灯：准备左变道 / 左转", 1200);
+      } else if (act === "right") {
+        state.signalDir = "right";
+        state.snakeQueuedAct = "right";
+        if (curMeta.actionType === "lane_right" && curMeta.deadlineDist - state.snakeDist <= 115) {
+          state.snakeTargetLaneOffset = 0;
+        }
+        playTone(480, 0.06, "sine");
+        if (curMeta.step.roundaboutExit && !state.roundaboutVoiceDone) {
+          showToast("💡 提示：出环岛等语音播报完再打右灯即可！（已为你记录右灯）", 1900);
+        } else if (curMeta.step.roundaboutExit) {
+          showToast("✅ 语音报完打右灯！平稳驶出环岛", 1500);
+        } else {
+          showToast("↱ 已打右转向灯：准备右变道 / 右转", 1200);
+        }
+      } else if (act === "uturn") {
+        state.signalDir = "left";
+        state.snakeQueuedAct = "uturn";
+        playTone(480, 0.06, "sine");
+        showToast("↩ 已打左转向灯：准备掉头", 1200);
+      }
+      updateHUD();
+    }
+
+    function completeCurrentSnakeStep(customBanner = null) {
+      const r = currentRoute();
+      const curMeta = masterTrack.meta[state.snakeTargetIdx];
+      const step = curMeta.step;
+
+      playTone(660, 0.1, "triangle", 990);
+      showToast(customBanner || `✅ 通过 #${step.id}：${step.name}`, 1900);
+
+      state.snakeTargetIdx++;
+      state.signalDir = null;
+
+      if (state.snakeTargetIdx >= r.steps.length) {
+        state.snakeMoving = false;
+        state.snakeDist = masterTrack.totalLen;
+        playTone(523, 0.14, "triangle", 1046);
+        showToast(`🎉 满分通关风采！完成 ${r.name} 全部 ${r.steps.length} 项（得分 ${state.snakeScore}）`, 3600);
+      } else {
+        setupStepApproachOffset(state.snakeTargetIdx);
+      }
+      updateHUD();
+      renderSidebar();
+    }
+
+    function rewindSnakeStep() {
+      closeDriveAlert();
+      state.snakeDist = state.snakeRewindDist;
+      state.snakeAnnouncedIdx = -1;
+      setupStepApproachOffset(state.snakeTargetIdx);
+      state.snakeLaneOffset = state.snakeTargetLaneOffset;
+      const samp = sampleMasterAtDist(state.snakeDist);
+      state.carX = samp.x;
+      state.carY = samp.y;
+      state.carAngle = samp.angle;
+      state.camAngle = samp.angle;
+      state.snakeMoving = true;
+      updateHUD();
+    }
+
+    function skipSnakeAlertStep() {
+      closeDriveAlert();
+      state.snakeTargetIdx++;
+      state.signalDir = null;
+      if (state.snakeTargetIdx >= currentRoute().steps.length) {
+        state.snakeMoving = false;
+      } else {
+        setupStepApproachOffset(state.snakeTargetIdx);
+        state.snakeMoving = true;
+      }
+      updateHUD();
+      renderSidebar();
+    }
+
+    function updateSnakeHorizonPhysics(dt) {
+      const r = currentRoute();
+      if (!masterTrack || !state.snakeMoving || state.snakeAlertOpen || state.snakeTargetIdx >= r.steps.length) return;
+
+      if (state.snakeBrakeSlowTimer > 0) state.snakeBrakeSlowTimer = Math.max(0, state.snakeBrakeSlowTimer - dt);
+      if (state.gearAnimTimer > 0) state.gearAnimTimer = Math.max(0, state.gearAnimTimer - dt);
+
+      const speedCfg = SNAKE_SPEEDS[state.snakeSpeedIdx];
+      const slowFactor = state.snakeBrakeSlowTimer > 0 ? 0.52 : 1.0;
+      const curSpeed = speedCfg.val * slowFactor;
+
+      state.snakeDist = Math.min(masterTrack.totalLen, state.snakeDist + curSpeed * dt);
+
+      // Smooth lateral lane offset interpolation
+      state.snakeLaneOffset += (state.snakeTargetLaneOffset - state.snakeLaneOffset) * Math.min(1, dt * 4.5);
+
+      const baseSample = sampleMasterAtDist(state.snakeDist);
+      const normalAngle = baseSample.angle + Math.PI / 2; // right-hand perpendicular normal
+      state.carX = baseSample.x + Math.cos(normalAngle) * state.snakeLaneOffset;
+      state.carY = baseSample.y + Math.sin(normalAngle) * state.snakeLaneOffset;
+      state.carAngle = baseSample.angle;
+
+      // Smooth Horizon camera rotation following car heading
+      state.camAngle += shortestAngleDiff(state.carAngle, state.camAngle) * Math.min(1, dt * 7.5);
+
+      const curMeta = masterTrack.meta[state.snakeTargetIdx];
+      const step = curMeta.step;
+
+      // 1. Check ENTRANCE Brake-Tap (进路口点刹，出路口不用！) for roundabout steps before entering the roundabout!
+      if (curMeta.entryBrakeDist != null && !state.entryBrakeChecked && state.snakeDist >= curMeta.entryBrakeDist) {
+        state.entryBrakeChecked = true;
+        if (!state.snakeDidBrake) {
+          openDriveAlert(
+            `⚠️ 进路口前漏踩点刹！（-10分）`,
+            `进入 <strong>第 ${step.id} 项：【${step.name}】</strong> 路口/环岛前需要点刹减速！（<strong>进路口需要点刹，出路口不用点刹</strong>）`,
+            Math.max(curMeta.startDist, curMeta.entryBrakeDist - 42)
+          );
+          return;
+        }
+      }
+
+      // 2. Real-time Exam GPS Broadcast ONLY if this step actually has a voice prompt!
+      if (state.snakeDist >= curMeta.announceDist && state.snakeAnnouncedIdx !== state.snakeTargetIdx) {
+        state.snakeAnnouncedIdx = state.snakeTargetIdx;
+        if (step.voice) {
+          if (step.roundaboutExit) {
+            state.roundaboutVoiceDone = false;
+            state.snakeLastVoiceTxt = `${step.voice}（播报中…报完再打右灯）`;
+            showToast(`🔊 出环岛播报中：“${step.voice}” —— 等报完再打右灯！`, 2200);
+            speakTextOnly(step.voice, () => {
+              state.roundaboutVoiceDone = true;
+              state.snakeLastVoiceTxt = `${step.voice}（✅已报完，请打右灯！）`;
+              playTone(784, 0.08, "sine", 1046);
+              if (state.snakeQueuedAct !== "right") {
+                showToast("🟢 出环岛语音已报完！现在按「→ 右转」打右转向灯驶出", 2200);
+              }
+              updateHUD();
+            });
+          } else {
+            state.snakeLastVoiceTxt = step.voice;
+            speakTextOnly(step.voice);
+            showToast(`🔊 考场语音：“${step.voice}”`, 2200);
+          }
+        } else {
+          state.snakeLastVoiceTxt = "";
+        }
+        updateHUD();
+      }
+
+      // Bonus second broadcast during Overtaking ("请驶回原车道")
+      if (curMeta.actionType === "overtake" && state.snakeQueuedAct === "left" && !state.snakeOvertakeReturnAnnounced && state.snakeDist >= curMeta.endDist - 8) {
+        state.snakeOvertakeReturnAnnounced = true;
+        speakTextOnly("请驶回原车道");
+        state.snakeLastVoiceTxt = "请驶回原车道";
+        showToast("🔊 考场语音：“请驶回原车道”（请按 → 右变道回原道）", 2200);
+        updateHUD();
+      }
+
+      // Evaluate step completion / mistake at deadlineDist!
+      if (state.snakeDist >= curMeta.deadlineDist) {
+        const act = curMeta.actionType;
+        const rewindTo = Math.max(curMeta.startDist, curMeta.endDist - 56);
+
+        let maneuverOK = true;
+        if (act === "turn_left" || act === "lane_left") maneuverOK = (state.snakeQueuedAct === "left");
+        else if (act === "turn_right" || act === "lane_right" || act === "pull_over") maneuverOK = (state.snakeQueuedAct === "right");
+        else if (act === "roundabout_north") maneuverOK = (state.snakeQueuedAct === "left" || state.snakeQueuedAct === "right");
+        else if (act === "uturn") maneuverOK = (state.snakeQueuedAct === "uturn" || state.snakeQueuedAct === "left");
+        else if (act === "overtake") maneuverOK = (state.snakeQueuedAct === "left" || state.snakeQueuedAct === "right");
+        else if (act === "gear") maneuverOK = state.snakeDidGear;
+
+        const brakeOK = !step.brake || curMeta.entryBrakeDist != null || state.snakeDidBrake;
+
+        if (!maneuverOK) {
+          openDriveAlert(
+            `⚠️ 走错路线 / 漏做项目（-10分）`,
+            `此处是 <strong>第 ${step.id} 项：【${step.name}】</strong>${step.silent ? "（⚡无语音提示！）" : ""}<br>正确操作：${actionHumanHint(act, step)}`,
+            rewindTo
+          );
+          return;
+        }
+
+        if (!brakeOK) {
+          openDriveAlert(
+            `⚠️ 进路口/标志处漏踩点刹！（-10分）`,
+            `刚才进入 <strong>第 ${step.id} 项：【${step.name}】</strong>${step.silent ? "（⚡无语音播报，需看道路标志主动点刹！）" : ""}<br>记住：<strong>进路口需要点刹，出路口不用</strong>！`,
+            rewindTo
+          );
+          return;
+        }
+
+        completeCurrentSnakeStep();
+      }
+    }
+
+    // ---- BLIND QUIZ MODE ----
+    function initQuizMode() {
+      const r = currentRoute();
+      state.quizIdx = 0;
+      state.quizScore = 100;
+      state.quizStreak = 0;
+      state.quizAnswered = false;
+      state.quizMoving = true;
+      state.quizSegProg = 0;
+      document.getElementById("quizOverlay").classList.remove("active");
+      updateHUD();
+      renderSidebar();
+    }
+
+    function presentQuizCard() {
+      const r = currentRoute();
+      if (state.quizIdx >= r.steps.length) {
+        document.getElementById("quizOverlay").classList.remove("active");
+        return;
+      }
+      const step = r.steps[state.quizIdx];
+      const overlay = document.getElementById("quizOverlay");
+
+      if (step.pos.x > 540 && step.pos.y > 320) {
+        overlay.classList.add("top-left");
+      } else {
+        overlay.classList.remove("top-left");
+      }
+      overlay.classList.add("active");
+
+      document.getElementById("quizProgressTxt").textContent = `${r.name} · 第 ${step.id} / ${r.steps.length} 关`;
+      document.getElementById("quizStreakTxt").textContent = `🔥 连对 ${state.quizStreak}`;
+      document.getElementById("quizQuestion").textContent = `车辆到达第 ${step.id} 号节点（${step.roadInfo.split("·")[0].trim()}），此处应执行什么项目？`;
+
+      const fb = document.getElementById("quizFeedback");
+      fb.className = "quiz-feedback";
+      fb.innerHTML = "";
+
+      const pool = [
+        "起步", "直线行驶", "路口直行，点刹", "路口左转，点刹", "路口右转，点刹",
+        "向左变更车道", "向右变更车道", "向左变更车道（自主）", "向右变更车道（自主）",
+        "掉头", "掉头（自主）", "超车", "会车", "靠边停车",
+        ...(state.noGearShift ? [] : ["加减档（自主）"]),
+        "学校（无提示）", "公交站台（无提示）", "人行横道（无提示）",
+        "进出环岛右转（自主）", "进出环岛", "左转（自主）", "右转（自主）"
+      ];
+
+      const correctLabel = step.name;
+      const distractors = pool
+        .filter(n => n !== correctLabel && !n.startsWith(correctLabel.slice(0, 3)))
+        .sort(() => Math.random() - 0.5)
+        .slice(0, 3);
+
+      const options = [correctLabel, ...distractors].sort(() => Math.random() - 0.5);
+      const optsEl = document.getElementById("quizOptions");
+      optsEl.innerHTML = options.map((opt, i) => `
+        <button class="quiz-opt-btn" data-opt="${opt}">
+          <span><kbd>${i + 1}</kbd> ${opt}</span>
+        </button>
+      `).join("");
+
+      optsEl.querySelectorAll(".quiz-opt-btn").forEach(btn => {
+        btn.addEventListener("click", () => handleQuizAnswer(btn.dataset.opt, correctLabel, step));
+      });
+    }
+
+    function handleQuizAnswer(chosen, correctLabel, step) {
+      if (state.quizAnswered) return;
+      state.quizAnswered = true;
+
+      const optsEl = document.getElementById("quizOptions");
+      optsEl.querySelectorAll(".quiz-opt-btn").forEach(btn => {
+        btn.disabled = true;
+        if (btn.dataset.opt === correctLabel) btn.classList.add("correct");
+        else if (btn.dataset.opt === chosen) btn.classList.add("wrong");
+      });
+
+      const fb = document.getElementById("quizFeedback");
+      fb.classList.add("show");
+
+      const isRight = chosen === correctLabel;
+      if (isRight) {
+        state.quizStreak++;
+        playTone(660, 0.11, "triangle", 880);
+        fb.style.background = "#dcfce7";
+        fb.style.color = "#14532d";
+        fb.innerHTML = `<strong>✅ 回答正确！</strong> ${step.silent ? "（⚡无语音自主项！）" : ""} ${step.tip}<br><button class="btn btn-primary" style="margin-top:7px;width:100%;justify-content:center" id="btnNextQuizStep">继续下一关 ▶</button>`;
+      } else {
+        state.quizStreak = 0;
+        state.quizScore = Math.max(0, state.quizScore - 10);
+        playTone(260, 0.18, "sawtooth", 196);
+        fb.style.background = "#fee2e2";
+        fb.style.color = "#7f1d1d";
+        fb.innerHTML = `<strong>❌ 记混啦（-10分）！正确是：【${correctLabel}】</strong><br>${step.tip}<br><button class="btn btn-primary" style="margin-top:7px;width:100%;justify-content:center" id="btnNextQuizStep">记住了，下一关 ▶</button>`;
+      }
+
+      speakStep(step);
+      if (step.brake) state.brakeFlash = 0.9;
+      state.signalDir = step.signal;
+      updateHUD();
+      renderSidebar();
+
+      document.getElementById("btnNextQuizStep").addEventListener("click", advanceQuizNext);
+    }
+
+    function advanceQuizNext() {
+      const r = currentRoute();
+      document.getElementById("quizOverlay").classList.remove("active");
+      state.quizIdx++;
+      state.quizAnswered = false;
+      if (state.quizIdx >= r.steps.length) {
+        showToast(`🏆 盲测通关！最终成绩：${state.quizScore} 分`, 3500);
+        updateHUD();
+        renderSidebar();
+        return;
+      }
+      state.quizMoving = true;
+      state.quizSegProg = 0;
+      updateHUD();
+      renderSidebar();
+    }
+
+    /* =========================================================================
+       7. CANVAS RENDERER (DEMO FULL MAP + HORIZON REAL-TIME FOG COCKPIT)
+       ========================================================================= */
+
+    function drawCar(x, y, angle, color, timeSec) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(angle);
+
+      // Headlight subtle road beam in Horizon mode
+      if (state.mode === "snake") {
+        const beam = ctx.createLinearGradient(10, 0, 95, 0);
+        beam.addColorStop(0, "rgba(254, 249, 195, 0.34)");
+        beam.addColorStop(1, "rgba(254, 249, 195, 0)");
+        ctx.fillStyle = beam;
+        ctx.beginPath();
+        ctx.moveTo(10, -7);
+        ctx.lineTo(95, -36);
+        ctx.lineTo(95, 36);
+        ctx.lineTo(10, 7);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      ctx.shadowColor = "rgba(15, 23, 42, 0.35)";
+      ctx.shadowBlur = 7;
+
+      // Car body (26px x 15px)
+      ctx.fillStyle = "#ffffff";
+      ctx.strokeStyle = "#0f172a";
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.roundRect(-13, -7.5, 26, 15, 4.5);
+      ctx.fill();
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+
+      // Roof & windshield
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.roundRect(-6, -5.2, 11, 10.4, 2.5);
+      ctx.fill();
+
+      ctx.fillStyle = "#1e293b";
+      ctx.fillRect(4, -5, 4, 10);
+
+      // Headlights
+      ctx.fillStyle = "#fef08a";
+      ctx.fillRect(11, -6, 2.5, 3);
+      ctx.fillRect(11, 3, 2.5, 3);
+
+      // Blinking Turn Signals
+      const blinkOn = Math.floor(timeSec * 4.5) % 2 === 0;
+      if (state.signalDir === "left" && blinkOn) {
+        ctx.fillStyle = "#f59e0b";
+        ctx.beginPath(); ctx.arc(11, -7.8, 3.3, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(-11, -7.8, 3.0, 0, Math.PI * 2); ctx.fill();
+      } else if (state.signalDir === "right" && blinkOn) {
+        ctx.fillStyle = "#f59e0b";
+        ctx.beginPath(); ctx.arc(11, 7.8, 3.3, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(-11, 7.8, 3.0, 0, Math.PI * 2); ctx.fill();
+      }
+
+      // Red Brake Lights
+      if (state.brakeFlash > 0) {
+        ctx.fillStyle = "#ef4444";
+        ctx.shadowColor = "#ef4444";
+        ctx.shadowBlur = 10;
+        ctx.beginPath(); ctx.arc(-13, -5, 3.6, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(-13, 5, 3.6, 0, Math.PI * 2); ctx.fill();
+        ctx.shadowBlur = 0;
+      }
+
+      ctx.restore();
+    }
+
+    function drawPillTag(x, y, text, bg, fg, border = null) {
+      ctx.save();
+      ctx.font = "700 11.5px 'PingFang SC', sans-serif";
+      const tw = ctx.measureText(text).width;
+      const pw = tw + 12;
+      const ph = 20;
+      ctx.fillStyle = bg;
+      ctx.beginPath();
+      ctx.roundRect(x - pw / 2, y - ph / 2, pw, ph, 6);
+      ctx.fill();
+      if (border) {
+        ctx.strokeStyle = border;
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+      }
+      ctx.fillStyle = fg;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(text, x, y + 0.5);
+      ctx.restore();
+    }
+
+    // Draws Horizon Fog Mask + Compass & Speedometer HUD in Self-Drive Mode
+    function drawHorizonFogAndHUD(anchorX, anchorY, carScreenAngle, timeSec) {
+      // 1. Build opaque fog mask with only the driver's forward road vision punched out!
+      fogCtx.save();
+      fogCtx.globalCompositeOperation = "source-over";
+      fogCtx.fillStyle = "#0f172a";
+      fogCtx.fillRect(0, 0, W, H);
+
+      fogCtx.globalCompositeOperation = "destination-out";
+
+      // Immediate side-mirror halo around car (~44 map units)
+      const nearGrad = fogCtx.createRadialGradient(anchorX, anchorY, 85, anchorX, anchorY, 155);
+      nearGrad.addColorStop(0, "rgba(0,0,0,1)");
+      nearGrad.addColorStop(0.7, "rgba(0,0,0,0.85)");
+      nearGrad.addColorStop(1, "rgba(0,0,0,0)");
+      fogCtx.fillStyle = nearGrad;
+      fogCtx.beginPath();
+      fogCtx.arc(anchorX, anchorY, 155, 0, Math.PI * 2);
+      fogCtx.fill();
+
+      // Forward windshield road vision cone (~145 map units ahead, hiding rest of map!)
+      fogCtx.save();
+      fogCtx.translate(anchorX, anchorY);
+      fogCtx.rotate(carScreenAngle);
+      fogCtx.scale(1.32, 1.0);
+      const fwdX = 165;
+      const fwdGrad = fogCtx.createRadialGradient(fwdX, 0, 105, fwdX, 0, 235);
+      fwdGrad.addColorStop(0, "rgba(0,0,0,1)");
+      fwdGrad.addColorStop(0.68, "rgba(0,0,0,0.92)");
+      fwdGrad.addColorStop(1, "rgba(0,0,0,0)");
+      fogCtx.fillStyle = fwdGrad;
+      fogCtx.beginPath();
+      fogCtx.arc(fwdX, 0, 235, 0, Math.PI * 2);
+      fogCtx.fill();
+      fogCtx.restore();
+
+      fogCtx.restore();
+
+      // Blit fog mask onto main canvas
+      ctx.drawImage(fogCanvas, 0, 0, W, H);
+
+      // 2. Forza Horizon Top Compass Ribbon (shows N / E / S / W orientation)
+      const cx = W / 2, cy = 22, barW = 280, barH = 26;
+      ctx.save();
+      ctx.fillStyle = "rgba(15, 23, 42, 0.78)";
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.3)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.roundRect(cx - barW / 2, cy - barH / 2, barW, barH, 13);
+      ctx.fill();
+      ctx.stroke();
+
+      // Bearing degrees: East=0, South=90, West=180, North=270 in canvas coords -> convert to Compass (N=0, E=90, S=180, W=270)
+      let deg = ((state.carAngle * 180) / Math.PI + 90) % 360;
+      if (deg < 0) deg += 360;
+
+      const dirs = [
+        { d: 0, lbl: "北 N" }, { d: 45, lbl: "东北" },
+        { d: 90, lbl: "东 E" }, { d: 135, lbl: "东南" },
+        { d: 180, lbl: "南 S" }, { d: 225, lbl: "西南" },
+        { d: 270, lbl: "西 W" }, { d: 315, lbl: "西北" }
+      ];
+      ctx.beginPath();
+      ctx.roundRect(cx - barW / 2 + 6, cy - barH / 2, barW - 12, barH, 13);
+      ctx.clip();
+
+      ctx.font = "700 11.5px 'PingFang SC', sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      dirs.forEach(item => {
+        let diff = item.d - deg;
+        if (diff > 180) diff -= 360;
+        if (diff < -180) diff += 360;
+        if (Math.abs(diff) <= 75) {
+          const px = cx + diff * 1.75;
+          ctx.fillStyle = item.d % 90 === 0 ? "#f8fafc" : "#94a3b8";
+          ctx.fillText(item.lbl, px, cy + 0.5);
+        }
+      });
+      ctx.restore();
+
+      // Center pointer triangle under compass
+      ctx.fillStyle = "#f59e0b";
+      ctx.beginPath();
+      ctx.moveTo(cx, cy + barH / 2 - 2);
+      ctx.lineTo(cx - 4, cy + barH / 2 + 4);
+      ctx.lineTo(cx + 4, cy + barH / 2 + 4);
+      ctx.closePath();
+      ctx.fill();
+
+      // 3. Forza Horizon Bottom-Right Digital Speedometer & Gear Pod
+      const spCfg = SNAKE_SPEEDS[state.snakeSpeedIdx];
+      const liveKmh = !state.snakeMoving ? 0 : Math.round(spCfg.kmh * (state.snakeBrakeSlowTimer > 0 ? 0.55 : 1));
+      const podX = W - 156, podY = H - 78, podW = 142, podH = 64;
+
+      ctx.save();
+      ctx.fillStyle = "rgba(15, 23, 42, 0.84)";
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.28)";
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.roundRect(podX, podY, podW, podH, 12);
+      ctx.fill();
+      ctx.stroke();
+
+      // Speed digits
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "800 26px -apple-system, sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillText(String(liveKmh).padStart(2, "0"), podX + 14, podY + 36);
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "700 11px sans-serif";
+      ctx.fillText("km/h", podX + 50, podY + 36);
+
+      // Gear circle (shows D档 automatically when C2自动挡 noGearShift is ON!)
+      ctx.fillStyle = state.gearAnimTimer > 0 ? "#f59e0b" : "#10b981";
+      ctx.beginPath();
+      ctx.arc(podX + 114, podY + 26, 15, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#0f172a";
+      ctx.font = "800 12px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(state.noGearShift ? "D档" : `${state.gearNum}档`, podX + 114, podY + 30);
+
+      // Blinker & Brake mini bar
+      const blinkOn = Math.floor(timeSec * 4.5) % 2 === 0;
+      ctx.font = "700 11px sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillStyle = (state.signalDir === "left" && blinkOn) ? "#facc15" : "#475569";
+      ctx.fillText("◀左灯", podX + 14, podY + 55);
+      ctx.fillStyle = state.brakeFlash > 0 ? "#ef4444" : "#475569";
+      ctx.fillText("●刹", podX + 58, podY + 55);
+      ctx.fillStyle = (state.signalDir === "right" && blinkOn) ? "#facc15" : "#475569";
+      ctx.fillText("右灯▶", podX + 94, podY + 55);
+
+      ctx.restore();
+    }
+
+    function renderFrame(timeMs) {
+      const timeSec = timeMs / 1000;
+      const r = currentRoute();
+
+      // ---- SPECIAL BRANCH: HORIZON REAL-TIME BLIND SELF-DRIVE ("snake") ----
+      if (state.mode === "snake") {
+        ctx.fillStyle = "#0f172a";
+        ctx.fillRect(0, 0, W, H);
+
+        const camZoom = 2.95;
+        const isHeadUp = state.snakeCamMode === "headup";
+        const anchorX = W * 0.5;
+        const anchorY = isHeadUp ? H * 0.72 : H * 0.54;
+        const rot = isHeadUp ? (-Math.PI / 2 - state.camAngle) : 0;
+        const carScreenAngle = isHeadUp ? -Math.PI / 2 : state.carAngle;
+
+        ctx.save();
+        ctx.translate(anchorX, anchorY);
+        ctx.rotate(rot);
+        ctx.scale(camZoom, camZoom);
+        ctx.translate(-state.carX, -state.carY);
+
+        // 1. Bare flat road network ONLY (NO future route lines, NO beans, and NO past driven trail so revisiting junctions never gives hints!)
+        drawFlatMapBackground(r);
+
+        // 2. Draw Car ("Snake Head")
+        drawCar(state.carX, state.carY, state.carAngle, r.themeDark, timeSec);
+        ctx.restore();
+
+        // 4. Draw ONLY real-world physical street signs (School, Bus Stop, Crosswalk, Start) upright BEFORE fog!
+        // Never draw spoiler signs like "左转(自主)" or "掉头区" or "靠边停车终点"!
+        const cosR = Math.cos(rot), sinR = Math.sin(rot);
+        const worldToScreen = (wx, wy) => {
+          const dx = (wx - state.carX) * camZoom;
+          const dy = (wy - state.carY) * camZoom;
+          return {
+            x: anchorX + dx * cosR - dy * sinR,
+            y: anchorY + dx * sinR + dy * cosR
+          };
+        };
+
+        r.landmarks.forEach(lm => {
+          let cleanSign = null;
+          if (lm.text.includes("学校")) cleanSign = "🏫 学校区域";
+          else if (lm.text.includes("公交")) cleanSign = "🚌 公交站台";
+          else if (lm.text.includes("人行横道")) cleanSign = "🚶 人行横道";
+          else if (lm.text.includes("发车")) cleanSign = "🚩 发车区";
+          if (!cleanSign) return;
+
+          const sp = worldToScreen(lm.x, lm.y);
+          if (sp.x > -80 && sp.x < W + 80 && sp.y > -50 && sp.y < H + 50) {
+            drawPillTag(sp.x, sp.y, cleanSign, lm.bg, lm.fg, "rgba(15,23,42,0.2)");
+          }
+        });
+
+        // 5. Apply Horizon Visibility Fog + Compass + Speedometer HUD!
+        drawHorizonFogAndHUD(anchorX, anchorY, carScreenAngle, timeSec);
+        return;
+      }
+
+      // ---- FULL OVERVIEW MAP BRANCH: DEMO & BLIND QUIZ MODES ----
+      drawFlatMapBackground(r);
+
+      // Full dashed reference trajectory line
+      ctx.save();
+      ctx.strokeStyle = "rgba(254, 240, 138, 0.92)";
+      ctx.lineWidth = 3.2;
+      ctx.setLineDash([7, 6]);
+      ctx.beginPath();
+      r.steps.forEach((st, idx) => {
+        st.path.forEach((pt, pi) => {
+          if (idx === 0 && pi === 0) ctx.moveTo(pt[0], pt[1]);
+          else ctx.lineTo(pt[0], pt[1]);
+        });
+      });
+      ctx.stroke();
+      ctx.restore();
+
+      // Completed Snake Trail
+      ctx.save();
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.strokeStyle = "#10b981";
+      ctx.lineWidth = 6.5;
+      ctx.shadowColor = "rgba(16, 185, 129, 0.45)";
+      ctx.shadowBlur = 8;
+
+      const uptoIdx = state.mode === "demo" ? state.demoStepIdx : state.quizIdx;
+      const curProg = state.mode === "demo" ? state.demoSegProgress : state.quizSegProg;
+      ctx.beginPath();
+      let started = false;
+      for (let i = 0; i <= Math.min(uptoIdx, r.steps.length - 1); i++) {
+        const pts = r.steps[i].path;
+        if (i < uptoIdx) {
+          pts.forEach(pt => {
+            if (!started) { ctx.moveTo(pt[0], pt[1]); started = true; }
+            else ctx.lineTo(pt[0], pt[1]);
+          });
+        } else {
+          const stepsN = 16;
+          for (let k = 0; k <= stepsN; k++) {
+            const s = samplePath(pts, (k / stepsN) * curProg);
+            if (!started) { ctx.moveTo(s.x, s.y); started = true; }
+            else ctx.lineTo(s.x, s.y);
+          }
+        }
+      }
+      if (started) ctx.stroke();
+      ctx.restore();
+
+      // Landmarks
+      const showMapText = (state.mode === "quiz")
+        ? (state.quizPeekTimer > 0)
+        : state.showLabels;
+
+      r.landmarks.forEach(lm => {
+        if (state.mode === "quiz" && state.quizPeekTimer <= 0 && !lm.text.includes("发车") && !lm.text.includes("环岛")) {
+          return;
+        }
+        drawPillTag(lm.x, lm.y, lm.text, lm.bg, lm.fg, "rgba(15,23,42,0.12)");
+      });
+
+      // Checkpoint Beans (1..N)
+      r.steps.forEach((step, idx) => {
+        let isEaten = false;
+        let isCurrent = false;
+        if (state.mode === "demo") {
+          isEaten = idx < state.demoStepIdx || (idx === state.demoStepIdx && state.demoSegProgress >= 1);
+          isCurrent = idx === state.demoStepIdx;
+        } else {
+          isEaten = idx < state.quizIdx || (idx === state.quizIdx && state.quizAnswered);
+          isCurrent = idx === state.quizIdx;
+        }
+
+        const dimmed = state.pitfallHighlight && !step.silent && !step.brake;
+        ctx.save();
+        if (dimmed) ctx.globalAlpha = 0.25;
+
+        const { x, y } = step.dotPos || step.pos;
+        const pulse = isCurrent ? 1 + 0.18 * Math.sin(timeSec * 6.5) : 1;
+        const baseR = isCurrent ? 11.5 * pulse : 9.2;
+
+        if (step.brake) {
+          ctx.strokeStyle = "#ef4444";
+          ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          ctx.arc(x, y, baseR + 3.2, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        if (state.pitfallHighlight && (step.silent || step.brake)) {
+          ctx.fillStyle = "rgba(245, 158, 11, 0.28)";
+          ctx.beginPath();
+          ctx.arc(x, y, baseR + 9 + 2 * Math.sin(timeSec * 5), 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        if (isEaten) {
+          ctx.fillStyle = "#10b981";
+          ctx.strokeStyle = "#065f46";
+        } else if (step.silent) {
+          ctx.fillStyle = "#f59e0b";
+          ctx.strokeStyle = "#92400e";
+        } else {
+          ctx.fillStyle = "#7c3aed";
+          ctx.strokeStyle = "#4c1d95";
+        }
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(x, y, baseR, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "800 10.5px sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(String(step.id), x, y + 0.5);
+
+        if (showMapText && (isCurrent || (state.pitfallHighlight && step.silent))) {
+          const shortTxt = `${step.id}.${step.name.replace(/（.*?）/g, "")}${step.silent ? "⚡" : ""}`;
+          drawPillTag(x, y - baseR - 14, shortTxt, "rgba(15,23,42,0.86)", "#ffffff");
+        }
+
+        ctx.restore();
+      });
+
+      drawCar(state.carX, state.carY, state.carAngle, r.themeDark, timeSec);
+    }
+
+    /* =========================================================================
+       8. MAIN ANIMATION TICK (SLOWER COMFORTABLE SPEEDS)
+       ========================================================================= */
+
+    let lastTime = performance.now();
+
+    function tick(now) {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+
+      if (state.brakeFlash > 0) state.brakeFlash = Math.max(0, state.brakeFlash - dt * 1.1);
+      if (state.quizPeekTimer > 0) state.quizPeekTimer = Math.max(0, state.quizPeekTimer - dt);
+
+      const r = currentRoute();
+
+      // Update Demo Animation (slowed down from 135 -> 58 px/s for easy observation!)
+      if (state.mode === "demo") {
+        const step = r.steps[state.demoStepIdx];
+        if (state.demoSegProgress < 1) {
+          const { total } = getSegmentMetrics(step.path);
+          const travelSpeed = 58 * state.demoSpeed;
+          const inc = total > 1 ? (travelSpeed * dt) / total : 1;
+          state.demoSegProgress = Math.min(1, state.demoSegProgress + inc);
+          const samp = samplePath(step.path, state.demoSegProgress);
+          state.carX = samp.x;
+          state.carY = samp.y;
+          state.carAngle = samp.angle;
+          if (state.demoSegProgress >= 1) {
+            if (step.brake) state.brakeFlash = 0.9;
+            state.demoPauseTimer = 1.75 / state.demoSpeed;
+            updateHUD();
+            renderSidebar();
+          }
+        } else if (state.demoPlaying) {
+          state.demoPauseTimer -= dt;
+          if (state.demoPauseTimer <= 0) {
+            if (state.demoStepIdx < r.steps.length - 1) {
+              state.demoStepIdx++;
+              state.demoSegProgress = 0;
+              const nextStep = r.steps[state.demoStepIdx];
+              state.signalDir = nextStep.signal;
+              speakStep(nextStep);
+              updateHUD();
+              renderSidebar();
+            } else {
+              state.demoPlaying = false;
+              updatePlayBtnLabel();
+              showToast(`🎉 ${r.name} 全程演示完毕！点击顶部「🐍 贪吃蛇自驾」体验地平线无图盲开！`);
+            }
+          }
+        }
+      }
+
+      // Update Horizon Blind Self-Drive Mode
+      if (state.mode === "snake") {
+        updateSnakeHorizonPhysics(dt);
+      }
+
+      // Update Blind Quiz Car Movement (slowed down from 185 -> 78 px/s)
+      if (state.mode === "quiz" && state.quizMoving && state.quizIdx < r.steps.length) {
+        const step = r.steps[state.quizIdx];
+        const { total } = getSegmentMetrics(step.path);
+        const inc = total > 1 ? (78 * dt) / total : 1;
+        state.quizSegProg = Math.min(1, state.quizSegProg + inc);
+        const samp = samplePath(step.path, state.quizSegProg);
+        state.carX = samp.x;
+        state.carY = samp.y;
+        state.carAngle = samp.angle;
+        if (state.quizSegProg >= 1) {
+          state.quizMoving = false;
+          presentQuizCard();
+        }
+      }
+
+      renderFrame(now);
+      requestAnimationFrame(tick);
+    }
+
+    /* =========================================================================
+       9. EVENT LISTENERS (KEYBOARD + MOBILE TOUCH / SWIPE)
+       ========================================================================= */
+
+    function switchRoute(routeId) {
+      state.routeId = routeId;
+      state.mnemonicPeek = false;
+      document.querySelectorAll(".route-btn").forEach(b => {
+        b.classList.toggle("active", parseInt(b.dataset.route, 10) === routeId);
+      });
+      applyThemeColors();
+      rebuildRoadMask(routeId);
+      document.getElementById("origModalImg").src = currentRoute().origImg;
+      document.getElementById("origModalTitle").textContent = `${currentRoute().name} · 考场原始路线图对照`;
+      switchMode(state.mode, true);
+    }
+
+    function switchMode(mode, forceReset = false) {
+      if (state.mode === mode && !forceReset) return;
+      state.mode = mode;
+      state.demoPlaying = false;
+      state.mnemonicPeek = false;
+      updatePlayBtnLabel();
+      closeDriveAlert();
+      document.getElementById("quizOverlay").classList.remove("active");
+
+      document.querySelectorAll(".mode-btn").forEach(b => {
+        b.classList.toggle("active", b.dataset.mode === mode);
+      });
+
+      document.getElementById("demoCtrls").style.display = mode === "demo" ? "flex" : "none";
+      document.getElementById("snakeCtrls").style.display = mode === "snake" ? "flex" : "none";
+      document.getElementById("quizCtrls").style.display = mode === "quiz" ? "flex" : "none";
+      document.getElementById("mapLegend").style.display = mode === "snake" ? "none" : "flex";
+
+      const hintEl = document.getElementById("modeHintRight");
+      hintEl.style.display = mode === "snake" ? "none" : "block";
+
+      if (mode === "demo") {
+        hintEl.innerHTML = `快捷键：<kbd>←</kbd> <kbd>→</kbd> 切换项目 · <kbd>Space</kbd> 自动播放/暂停 · 点击地图圆点跳转`;
+        jumpToDemoStep(0, false);
+      } else if (mode === "snake") {
+        initSnakeMode();
+      } else if (mode === "quiz") {
+        hintEl.innerHTML = `盲测规则：答错扣10分，满90分及格！重点留意无语音提示点位`;
+        initQuizMode();
+      }
+    }
+
+    // Route & Mode buttons
+    document.querySelectorAll(".route-btn").forEach(btn => {
+      btn.addEventListener("click", () => switchRoute(parseInt(btn.dataset.route, 10)));
+    });
+    document.querySelectorAll(".mode-btn").forEach(btn => {
+      btn.addEventListener("click", () => switchMode(btn.dataset.mode));
+    });
+
+    // Click blurred mnemonic to peek if needed
+    document.querySelector(".mnemonic-box").addEventListener("click", () => {
+      if (state.mode === "snake" || state.mode === "quiz") {
+        state.mnemonicPeek = !state.mnemonicPeek;
+        renderSidebar();
+      }
+    });
+
+    function syncNoGearUI() {
+      const topBtn = document.getElementById("btnToggleNoGear");
+      const subBtn = document.getElementById("btnSnakeNoGear");
+      const gearPedal = document.getElementById("btnActGear");
+      const mainRow = document.getElementById("cockpitMainRow");
+
+      topBtn.textContent = state.noGearShift ? "🚘 自动挡: 已取消加减档" : "🚘 取消加减档(自动挡)";
+      topBtn.classList.toggle("active-voice", state.noGearShift);
+      subBtn.textContent = state.noGearShift ? "🚘 已去加减档(自动挡)" : "🚘 取消加减档";
+      subBtn.classList.toggle("active-voice", state.noGearShift);
+
+      gearPedal.style.display = state.noGearShift ? "none" : "flex";
+      mainRow.classList.toggle("no-gear", state.noGearShift);
+
+      // Update top route tabs item counts (16/22/15 -> 15/21/14)
+      const colors = { 1: "#22c55e", 2: "#3b82f6", 3: "#a855f7" };
+      document.querySelectorAll(".route-btn").forEach(b => {
+        const rid = parseInt(b.dataset.route, 10);
+        const cnt = getEffectiveRoute(rid).steps.length;
+        b.innerHTML = `<span class="route-dot" style="background:${colors[rid]}"></span>${rid}号线 (${cnt}项)`;
+      });
+    }
+
+    function toggleNoGearShift() {
+      state.noGearShift = !state.noGearShift;
+      try { localStorage.setItem("agy_c2_nogear", state.noGearShift ? "1" : "0"); } catch (e) {}
+      syncNoGearUI();
+
+      const r = currentRoute();
+      if (state.mode === "demo") {
+        jumpToDemoStep(Math.min(state.demoStepIdx, r.steps.length - 1), false);
+      } else if (state.mode === "snake") {
+        initSnakeMode();
+      } else if (state.mode === "quiz") {
+        initQuizMode();
+      }
+      showToast(state.noGearShift ? "🚘 已切换自动挡：全路线已移除「加减档」项目！" : "⚙️ 已恢复手动挡：包含「自主加减档」项目");
+    }
+
+    document.getElementById("btnToggleNoGear").addEventListener("click", toggleNoGearShift);
+    document.getElementById("btnSnakeNoGear").addEventListener("click", toggleNoGearShift);
+
+    // Top utility buttons
+    document.getElementById("btnPitfallHighlight").addEventListener("click", (e) => {
+      if (state.mode === "snake") {
+        showToast("🙈 实景盲开模式下无全图提示，请切回「顺序演练」查看全图高亮！");
+        return;
+      }
+      state.pitfallHighlight = !state.pitfallHighlight;
+      e.currentTarget.classList.toggle("active-warn", state.pitfallHighlight);
+      showToast(state.pitfallHighlight ? "⚡ 已高亮全图无语音提示与必点刹位置！" : "已恢复显示全部常规项目");
+    });
+
+    document.getElementById("btnVoiceToggle").addEventListener("click", (e) => {
+      state.voiceOn = !state.voiceOn;
+      e.currentTarget.textContent = state.voiceOn ? "🔊 语音: 开" : "🔇 语音: 关";
+      e.currentTarget.classList.toggle("active-voice", state.voiceOn);
+      if (!state.voiceOn && "speechSynthesis" in window) window.speechSynthesis.cancel();
+    });
+
+    document.getElementById("btnShowOrig").addEventListener("click", () => {
+      document.getElementById("origModal").classList.add("open");
+    });
+    document.getElementById("btnCloseModal").addEventListener("click", () => {
+      document.getElementById("origModal").classList.remove("open");
+    });
+    document.getElementById("origModal").addEventListener("click", (e) => {
+      if (e.target.id === "origModal") document.getElementById("origModal").classList.remove("open");
+    });
+
+    // Sidebar tabs
+    document.querySelectorAll(".side-tab").forEach(tab => {
+      tab.addEventListener("click", () => {
+        document.querySelectorAll(".side-tab").forEach(t => t.classList.remove("active"));
+        tab.classList.add("active");
+        const which = tab.dataset.sidetab;
+        document.getElementById("tabStepsContent").style.display = which === "steps" ? "block" : "none";
+        document.getElementById("tabPitfallsContent").style.display = which === "pitfalls" ? "block" : "none";
+      });
+    });
+
+    // Demo controls
+    document.getElementById("btnResetDemo").addEventListener("click", () => jumpToDemoStep(0, true));
+    document.getElementById("btnPrevStep").addEventListener("click", () => stepDemoDelta(-1));
+    document.getElementById("btnNextStep").addEventListener("click", () => stepDemoDelta(1));
+    document.getElementById("btnPlayPause").addEventListener("click", toggleDemoPlay);
+    document.getElementById("btnSpeedDemo").addEventListener("click", (e) => {
+      const speeds = [0.6, 1.0, 1.5];
+      const next = speeds[(speeds.indexOf(state.demoSpeed) + 1) % speeds.length];
+      state.demoSpeed = next;
+      e.currentTarget.textContent = `倍速: ${next.toFixed(1)}x`;
+    });
+    document.getElementById("btnToggleLabels").addEventListener("click", (e) => {
+      state.showLabels = !state.showLabels;
+      e.currentTarget.textContent = `🏷️ 地图文字: ${state.showLabels ? "显示" : "隐藏"}`;
+    });
+
+    // Horizon Blind Self-Drive Cockpit Buttons
+    document.getElementById("btnActLeft").addEventListener("click", () => performSnakeAction("left"));
+    document.getElementById("btnActRight").addEventListener("click", () => performSnakeAction("right"));
+    document.getElementById("btnActUturn").addEventListener("click", () => performSnakeAction("uturn"));
+    document.getElementById("btnActBrake").addEventListener("click", () => performSnakeAction("brake"));
+    document.getElementById("btnActGear").addEventListener("click", () => performSnakeAction("gear"));
+
+    document.getElementById("btnSnakeStartPause").addEventListener("click", toggleSnakeStartPause);
+    document.getElementById("btnSnakeSpeed").addEventListener("click", (e) => {
+      state.snakeSpeedIdx = (state.snakeSpeedIdx + 1) % SNAKE_SPEEDS.length;
+      e.currentTarget.textContent = `🐢 车速: ${SNAKE_SPEEDS[state.snakeSpeedIdx].label}`;
+    });
+    document.getElementById("btnSnakeCam").addEventListener("click", (e) => {
+      state.snakeCamMode = state.snakeCamMode === "headup" ? "northup" : "headup";
+      e.currentTarget.textContent = `🎥 视角: ${state.snakeCamMode === "headup" ? "车头朝上" : "北朝上"}`;
+    });
+    document.getElementById("btnSnakeReset").addEventListener("click", initSnakeMode);
+
+    document.getElementById("btnDriveRewind").addEventListener("click", rewindSnakeStep);
+    document.getElementById("btnDriveSkip").addEventListener("click", skipSnakeAlertStep);
+
+    // Quiz controls
+    document.getElementById("btnQuizRestart").addEventListener("click", initQuizMode);
+    document.getElementById("btnQuizPeek").addEventListener("click", () => {
+      state.quizPeekTimer = 3.0;
+      showToast("👀 已临时显示地标提示 3 秒！", 2000);
+    });
+
+    // Canvas Click (Demo node jump) + Mobile Touch Swipe / Tap Gestures in Self-Drive Mode!
+    let touchStartPt = null;
+    canvas.addEventListener("touchstart", (e) => {
+      if (state.mode !== "snake") return;
+      const t = e.touches[0];
+      touchStartPt = { x: t.clientX, y: t.clientY, time: Date.now() };
+    }, { passive: true });
+
+    canvas.addEventListener("touchend", (e) => {
+      if (state.mode !== "snake" || !touchStartPt) return;
+      const t = e.changedTouches[0];
+      const dx = t.clientX - touchStartPt.x;
+      const dy = t.clientY - touchStartPt.y;
+      const dist = Math.hypot(dx, dy);
+      touchStartPt = null;
+
+      e.preventDefault();
+      if (dist < 22) {
+        // Simple tap on road = Brake tap (or start car if stationary!)
+        performSnakeAction("brake");
+      } else if (Math.abs(dx) > Math.abs(dy)) {
+        performSnakeAction(dx < 0 ? "left" : "right");
+      } else {
+        performSnakeAction(dy > 0 ? "uturn" : "gear");
+      }
+    }, { passive: false });
+
+    canvas.addEventListener("click", (e) => {
+      if (state.mode === "demo") {
+        const rect = canvas.getBoundingClientRect();
+        const cx = ((e.clientX - rect.left) / rect.width) * W;
+        const cy = ((e.clientY - rect.top) / rect.height) * H;
+        const r = currentRoute();
+        let bestIdx = -1, bestDist = 22;
+        r.steps.forEach((st, idx) => {
+          const p = st.dotPos || st.pos;
+          const d = Math.hypot(cx - p.x, cy - p.y);
+          if (d < bestDist) { bestDist = d; bestIdx = idx; }
+        });
+        if (bestIdx >= 0) jumpToDemoStep(bestIdx, true);
+      } else if (state.mode === "snake") {
+        performSnakeAction("brake");
+      }
+    });
+
+    // Global Keyboard Shortcuts
+    window.addEventListener("keydown", (e) => {
+      if (document.getElementById("origModal").classList.contains("open")) {
+        if (e.key === "Escape") document.getElementById("origModal").classList.remove("open");
+        return;
+      }
+
+      if (state.mode === "demo") {
+        if (e.key === "ArrowRight" || e.key === "ArrowDown") { e.preventDefault(); stepDemoDelta(1); }
+        else if (e.key === "ArrowLeft" || e.key === "ArrowUp") { e.preventDefault(); stepDemoDelta(-1); }
+        else if (e.code === "Space") { e.preventDefault(); toggleDemoPlay(); }
+      } else if (state.mode === "snake") {
+        if (state.snakeAlertOpen) {
+          if (e.code === "Space" || e.key === "Enter" || e.key === "Backspace") {
+            e.preventDefault();
+            rewindSnakeStep();
+          }
+          return;
+        }
+        if (e.key === "ArrowLeft" || e.code === "KeyA") { e.preventDefault(); performSnakeAction("left"); }
+        else if (e.key === "ArrowRight" || e.code === "KeyD") { e.preventDefault(); performSnakeAction("right"); }
+        else if (e.key === "ArrowDown" || e.code === "KeyS") { e.preventDefault(); performSnakeAction("uturn"); }
+        else if (e.key === "ArrowUp" || e.code === "KeyW" || e.code === "KeyG") { e.preventDefault(); performSnakeAction("gear"); }
+        else if (e.code === "Space") { e.preventDefault(); performSnakeAction("brake"); }
+        else if (e.code === "KeyP") { e.preventDefault(); toggleSnakeStartPause(); }
+      } else if (state.mode === "quiz") {
+        if (!state.quizAnswered && ["1", "2", "3", "4"].includes(e.key)) {
+          const btns = document.querySelectorAll("#quizOptions .quiz-opt-btn");
+          const idx = parseInt(e.key, 10) - 1;
+          if (btns[idx]) btns[idx].click();
+        } else if (state.quizAnswered && (e.key === "Enter" || e.code === "Space")) {
+          e.preventDefault();
+          const nextBtn = document.getElementById("btnNextQuizStep");
+          if (nextBtn) nextBtn.click();
+        }
+      }
+    });
+
+    // Boot!
+    syncNoGearUI();
+    switchRoute(1);
+    requestAnimationFrame(tick);
+  </script>
+</body>
+</html>
