@@ -9,7 +9,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <title>科目三考场路线 · 贪吃蛇平面记忆训练器 v2.0</title>
+  <title>科目三考场路线 · 贪吃蛇平面记忆训练器 v2.1</title>
   <style>
     :root {
       --bg: #f3f5f9;
@@ -431,22 +431,25 @@
       }
     }
 
-    /* Map Legend Overlay */
+    /* Map Legend Bar (placed cleanly below canvas so it NEVER covers the map!) */
+    .canvas-stage-outer {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
     .map-legend {
-      position: absolute;
-      bottom: 10px;
-      left: 12px;
-      background: rgba(255, 255, 255, 0.92);
-      backdrop-filter: blur(6px);
+      background: var(--panel);
       border: 1px solid var(--border);
-      border-radius: 9px;
-      padding: 6px 10px;
+      border-radius: 10px;
+      padding: 6px 12px;
       display: flex;
       align-items: center;
-      gap: 10px;
+      justify-content: center;
+      gap: 8px 14px;
       font-size: 11.5px;
       color: #334155;
-      pointer-events: none;
       flex-wrap: wrap;
     }
 
@@ -782,12 +785,12 @@
       overflow-anchor: none;
     }
 
-    @media (max-width: 768px) {
+      @media (max-width: 768px) {
       .topbar { padding: 8px 10px; gap: 6px; }
       .brand-sub { display: none; }
       .brand-title { font-size: 14.5px; }
       .route-btn, .mode-btn { padding: 5px 9px; font-size: 12px; }
-      .workspace { padding: 8px 10px; gap: 10px; }
+      .workspace { padding: 8px 10px; gap: 8px; }
       .hud-card { padding: 8px 11px; gap: 5px; }
       .hud-step-num { width: 34px; height: 34px; font-size: 15px; }
       .hud-title { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -798,6 +801,19 @@
         -webkit-box-orient: vertical;
         overflow: hidden;
         min-height: 34px;
+      }
+      .map-legend { padding: 5px 8px; font-size: 11px; gap: 5px 10px; }
+      .quiz-overlay, .quiz-overlay.top-left {
+        position: static;
+        width: 100%;
+        padding: 11px;
+      }
+      .canvas-toast {
+        font-size: 12px;
+        padding: 5px 12px;
+        max-width: 92%;
+        white-space: normal;
+        text-align: center;
       }
       .cockpit-main-row { gap: 5px; }
       .cockpit-btn { min-height: 54px; font-size: 13px; padding: 8px 3px; }
@@ -1116,7 +1132,7 @@
     <div class="brand">
       <div class="brand-icon" id="brandIcon">🐍</div>
       <div>
-        <div class="brand-title">科目三考场路线 · 记忆训练器 <span class="ver-badge">v2.0 防跳版</span></div>
+        <div class="brand-title">科目三考场路线 · 记忆训练器 <span class="ver-badge">v2.1</span></div>
         <div class="brand-sub">平面轨迹拆解 · 模拟语音/无提示点刹 · 顺序闯关背图</div>
       </div>
     </div>
@@ -1189,22 +1205,24 @@
         </div>
       </div>
 
-      <!-- 2D Flat Map Canvas -->
-      <div class="canvas-wrap">
-        <canvas id="mapCanvas" width="1000" height="680"></canvas>
-        <div class="canvas-toast" id="canvasToast"></div>
+      <!-- 2D Flat Map Canvas + Separate Legend Bar Below -->
+      <div class="canvas-stage-outer">
+        <div class="canvas-wrap">
+          <canvas id="mapCanvas" width="1000" height="680"></canvas>
+          <div class="canvas-toast" id="canvasToast"></div>
 
-        <!-- Real-Time Self-Drive Coaching Alert Overlay -->
-        <div class="drive-alert-overlay" id="driveAlertOverlay">
-          <div class="drive-alert-title" id="driveAlertTitle">⚠️ 漏做项目 / 走错方向</div>
-          <div class="drive-alert-desc" id="driveAlertDesc"></div>
-          <div class="drive-alert-actions">
-            <button class="btn btn-primary" style="justify-content:center" id="btnDriveRewind">↩ 退回重过此点 (空格)</button>
-            <button class="btn" style="justify-content:center" id="btnDriveSkip">跳过继续 ▶</button>
+          <!-- Real-Time Self-Drive Coaching Alert Overlay -->
+          <div class="drive-alert-overlay" id="driveAlertOverlay">
+            <div class="drive-alert-title" id="driveAlertTitle">⚠️ 漏做项目 / 走错方向</div>
+            <div class="drive-alert-desc" id="driveAlertDesc"></div>
+            <div class="drive-alert-actions">
+              <button class="btn btn-primary" style="justify-content:center" id="btnDriveRewind">↩ 退回重过此点 (空格)</button>
+              <button class="btn" style="justify-content:center" id="btnDriveSkip">跳过继续 ▶</button>
+            </div>
           </div>
         </div>
 
-        <!-- Blind Quiz Overlay -->
+        <!-- Blind Quiz Overlay (floats in corner on desktop, sits cleanly below map on mobile!) -->
         <div class="quiz-overlay" id="quizOverlay">
           <div class="quiz-q-header">
             <span id="quizProgressTxt">第 1 / 16 关</span>
@@ -1215,7 +1233,7 @@
           <div class="quiz-feedback" id="quizFeedback"></div>
         </div>
 
-        <!-- Legend -->
+        <!-- Legend Bar (outside canvas so it never blocks any road!) -->
         <div class="map-legend" id="mapLegend">
           <span class="legend-item"><span class="legend-dot" style="background:#7c3aed"></span>🔊 语音指令点</span>
           <span class="legend-item"><span class="legend-dot" style="background:#f59e0b; border:2px solid #b45309"></span>⚡ 无提示/自主点</span>
