@@ -9,7 +9,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <title>科目三考场路线 · 贪吃蛇平面记忆训练器 v2.1</title>
+  <title>科目三考场路线 · 贪吃蛇平面记忆训练器 v2.2</title>
   <style>
     :root {
       --bg: #f3f5f9;
@@ -465,6 +465,30 @@
       height: 10px;
       border-radius: 50%;
       display: inline-block;
+    }
+
+    .map-reset-btn {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      z-index: 14;
+      background: rgba(15, 23, 42, 0.82);
+      color: #ffffff;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      border-radius: 999px;
+      padding: 5px 11px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      gap: 4px;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.22);
+    }
+
+    .map-reset-btn.visible {
+      display: inline-flex;
     }
 
     /* Floating Toast on Canvas */
@@ -1132,7 +1156,7 @@
     <div class="brand">
       <div class="brand-icon" id="brandIcon">🐍</div>
       <div>
-        <div class="brand-title">科目三考场路线 · 记忆训练器 <span class="ver-badge">v2.1</span></div>
+        <div class="brand-title">科目三考场路线 · 记忆训练器 <span class="ver-badge">v2.2</span></div>
         <div class="brand-sub">平面轨迹拆解 · 模拟语音/无提示点刹 · 顺序闯关背图</div>
       </div>
     </div>
@@ -1209,6 +1233,7 @@
       <div class="canvas-stage-outer">
         <div class="canvas-wrap">
           <canvas id="mapCanvas" width="1000" height="680"></canvas>
+          <button class="map-reset-btn" id="btnResetMapView" type="button">⟲ 复位视角</button>
           <div class="canvas-toast" id="canvasToast"></div>
 
           <!-- Real-Time Self-Drive Coaching Alert Overlay -->
@@ -1286,7 +1311,7 @@
               <button class="btn" id="btnSnakeCam">🎥 视角: 车头朝上</button>
               <button class="btn" id="btnSnakeReset">↺ 重头开考</button>
             </div>
-            <span class="kbd-hint">📱 手机可直接点上方大按键，或在路面<strong>左右滑转向、下滑掉头、轻点点刹</strong></span>
+            <span class="kbd-hint">📱 画面支持<strong>双指缩放、单指拖动地图</strong>，轻点路面点刹</span>
           </div>
         </div>
 
@@ -2331,6 +2356,16 @@
       pitfallHighlight: false,
       showLabels: true,
       mnemonicPeek: false,
+
+      // Map Pinch-Zoom & Pan state (for Demo & Quiz full-map modes)
+      mapZoom: 1.0,
+      mapPanX: 0,
+      mapPanY: 0,
+
+      // Horizon Camera Pinch-Zoom & Pan offset (for Snake blind self-drive mode)
+      snakeZoom: 2.95,
+      snakePanX: 0,
+      snakePanY: 0,
 
       // Demo state (slowed down for comfortable learning)
       demoStepIdx: 0,
@@ -3518,8 +3553,10 @@
     }
 
     // Draws Horizon Fog Mask + Compass & Speedometer HUD in Self-Drive Mode
-    function drawHorizonFogAndHUD(anchorX, anchorY, carScreenAngle, timeSec) {
-      // 1. Build opaque fog mask with only the driver's forward road vision punched out!
+    function drawHorizonFogAndHUD(anchorX, anchorY, carScreenAngle, timeSec, camZoom = 2.95) {
+      const zScale = camZoom / 2.95;
+
+      // 1. Build opaque fog mask with only the driver's forward road vision punched out (scales with zoom so map distance stays constant!)
       fogCtx.save();
       fogCtx.globalCompositeOperation = "source-over";
       fogCtx.fillStyle = "#0f172a";
@@ -3528,13 +3565,14 @@
       fogCtx.globalCompositeOperation = "destination-out";
 
       // Immediate side-mirror halo around car (~44 map units)
-      const nearGrad = fogCtx.createRadialGradient(anchorX, anchorY, 85, anchorX, anchorY, 155);
+      const rIn = 85 * zScale, rOut = 155 * zScale;
+      const nearGrad = fogCtx.createRadialGradient(anchorX, anchorY, rIn, anchorX, anchorY, rOut);
       nearGrad.addColorStop(0, "rgba(0,0,0,1)");
       nearGrad.addColorStop(0.7, "rgba(0,0,0,0.85)");
       nearGrad.addColorStop(1, "rgba(0,0,0,0)");
       fogCtx.fillStyle = nearGrad;
       fogCtx.beginPath();
-      fogCtx.arc(anchorX, anchorY, 155, 0, Math.PI * 2);
+      fogCtx.arc(anchorX, anchorY, rOut, 0, Math.PI * 2);
       fogCtx.fill();
 
       // Forward windshield road vision cone (~145 map units ahead, hiding rest of map!)
@@ -3542,14 +3580,15 @@
       fogCtx.translate(anchorX, anchorY);
       fogCtx.rotate(carScreenAngle);
       fogCtx.scale(1.32, 1.0);
-      const fwdX = 165;
-      const fwdGrad = fogCtx.createRadialGradient(fwdX, 0, 105, fwdX, 0, 235);
+      const fwdX = 165 * zScale;
+      const fIn = 105 * zScale, fOut = 235 * zScale;
+      const fwdGrad = fogCtx.createRadialGradient(fwdX, 0, fIn, fwdX, 0, fOut);
       fwdGrad.addColorStop(0, "rgba(0,0,0,1)");
       fwdGrad.addColorStop(0.68, "rgba(0,0,0,0.92)");
       fwdGrad.addColorStop(1, "rgba(0,0,0,0)");
       fogCtx.fillStyle = fwdGrad;
       fogCtx.beginPath();
-      fogCtx.arc(fwdX, 0, 235, 0, Math.PI * 2);
+      fogCtx.arc(fwdX, 0, fOut, 0, Math.PI * 2);
       fogCtx.fill();
       fogCtx.restore();
 
@@ -3663,10 +3702,10 @@
         ctx.fillStyle = "#0f172a";
         ctx.fillRect(0, 0, W, H);
 
-        const camZoom = 2.95;
+        const camZoom = state.snakeZoom;
         const isHeadUp = state.snakeCamMode === "headup";
-        const anchorX = W * 0.5;
-        const anchorY = isHeadUp ? H * 0.72 : H * 0.54;
+        const anchorX = W * 0.5 + state.snakePanX;
+        const anchorY = (isHeadUp ? H * 0.72 : H * 0.54) + state.snakePanY;
         const rot = isHeadUp ? (-Math.PI / 2 - state.camAngle) : 0;
         const carScreenAngle = isHeadUp ? -Math.PI / 2 : state.carAngle;
 
@@ -3710,11 +3749,18 @@
         });
 
         // 5. Apply Horizon Visibility Fog + Compass + Speedometer HUD!
-        drawHorizonFogAndHUD(anchorX, anchorY, carScreenAngle, timeSec);
+        drawHorizonFogAndHUD(anchorX, anchorY, carScreenAngle, timeSec, camZoom);
         return;
       }
 
-      // ---- FULL OVERVIEW MAP BRANCH: DEMO & BLIND QUIZ MODES ----
+      // ---- FULL OVERVIEW MAP BRANCH: DEMO & BLIND QUIZ MODES (SUPPORTS PINCH ZOOM & PAN!) ----
+      ctx.fillStyle = "#f4f7fb";
+      ctx.fillRect(0, 0, W, H);
+
+      ctx.save();
+      ctx.translate(state.mapPanX, state.mapPanY);
+      ctx.scale(state.mapZoom, state.mapZoom);
+
       drawFlatMapBackground(r);
 
       // Full dashed reference trajectory line
@@ -3842,6 +3888,7 @@
       });
 
       drawCar(state.carX, state.carY, state.carAngle, r.themeDark, timeSec);
+      ctx.restore();
     }
 
     /* =========================================================================
@@ -3926,9 +3973,62 @@
        9. EVENT LISTENERS (KEYBOARD + MOBILE TOUCH / SWIPE)
        ========================================================================= */
 
+    function updateResetViewBtn() {
+      const btn = document.getElementById("btnResetMapView");
+      if (!btn) return;
+      if (state.mode === "snake") {
+        const changed = Math.abs(state.snakeZoom - 2.95) > 0.05 || Math.hypot(state.snakePanX, state.snakePanY) > 6;
+        btn.classList.toggle("visible", changed);
+        if (changed) btn.textContent = `⟲ 复位镜头 (${(state.snakeZoom / 2.95).toFixed(1)}x)`;
+      } else {
+        const changed = Math.abs(state.mapZoom - 1.0) > 0.03 || Math.hypot(state.mapPanX, state.mapPanY) > 6;
+        btn.classList.toggle("visible", changed);
+        if (changed) btn.textContent = `⟲ 复位地图 (${state.mapZoom.toFixed(1)}x)`;
+      }
+    }
+
+    function resetMapView() {
+      if (state.mode === "snake") {
+        state.snakeZoom = 2.95;
+        state.snakePanX = 0;
+        state.snakePanY = 0;
+      } else {
+        state.mapZoom = 1.0;
+        state.mapPanX = 0;
+        state.mapPanY = 0;
+      }
+      updateResetViewBtn();
+    }
+
+    function clampMapView() {
+      if (state.mode === "snake") {
+        state.snakeZoom = Math.max(1.8, Math.min(5.2, state.snakeZoom));
+        state.snakePanX = Math.max(-340, Math.min(340, state.snakePanX));
+        state.snakePanY = Math.max(-240, Math.min(240, state.snakePanY));
+      } else {
+        state.mapZoom = Math.max(0.8, Math.min(5.0, state.mapZoom));
+        const marginX = W * 0.55;
+        const marginY = H * 0.55;
+        const minX = W - W * state.mapZoom - marginX;
+        const maxX = marginX;
+        const minY = H - H * state.mapZoom - marginY;
+        const maxY = marginY;
+        state.mapPanX = Math.max(minX, Math.min(maxX, state.mapPanX));
+        state.mapPanY = Math.max(minY, Math.min(maxY, state.mapPanY));
+      }
+      updateResetViewBtn();
+    }
+
     function switchRoute(routeId) {
       state.routeId = routeId;
       state.mnemonicPeek = false;
+      state.mapZoom = 1.0;
+      state.mapPanX = 0;
+      state.mapPanY = 0;
+      state.snakeZoom = 2.95;
+      state.snakePanX = 0;
+      state.snakePanY = 0;
+      updateResetViewBtn();
       document.querySelectorAll(".route-btn").forEach(b => {
         b.classList.toggle("active", parseInt(b.dataset.route, 10) === routeId);
       });
@@ -3944,6 +4044,13 @@
       state.mode = mode;
       state.demoPlaying = false;
       state.mnemonicPeek = false;
+      state.mapZoom = 1.0;
+      state.mapPanX = 0;
+      state.mapPanY = 0;
+      state.snakeZoom = 2.95;
+      state.snakePanX = 0;
+      state.snakePanY = 0;
+      updateResetViewBtn();
       updatePlayBtnLabel();
       closeDriveAlert();
       document.getElementById("quizOverlay").classList.remove("active");
@@ -3961,12 +4068,12 @@
       hintEl.style.display = mode === "snake" ? "none" : "block";
 
       if (mode === "demo") {
-        hintEl.innerHTML = `快捷键：<kbd>←</kbd> <kbd>→</kbd> 切换项目 · <kbd>Space</kbd> 自动播放/暂停 · 点击地图圆点跳转`;
+        hintEl.innerHTML = `快捷键：<kbd>←</kbd> <kbd>→</kbd> 切换 · <kbd>Space</kbd> 播放 · 支持双指缩放/单指拖动地图`;
         jumpToDemoStep(0, false);
       } else if (mode === "snake") {
         initSnakeMode();
       } else if (mode === "quiz") {
-        hintEl.innerHTML = `盲测规则：答错扣10分，满90分及格！重点留意无语音提示点位`;
+        hintEl.innerHTML = `盲测规则：答错扣10分，满90分及格！支持双指缩放/拖动地图查看路口`;
         initQuizMode();
       }
     }
@@ -4121,53 +4228,221 @@
         : "🔼 收起下方「路线清单 & 防挂科要点」（锁定游戏一屏）";
     });
 
-    // Canvas Click (Demo node jump) + Mobile Touch Swipe / Tap Gestures in Self-Drive Mode!
-    let touchStartPt = null;
+    document.getElementById("btnResetMapView").addEventListener("click", (e) => {
+      e.stopPropagation();
+      resetMapView();
+    });
+
+    // Helper: client screen coordinates -> logical 1000x680 canvas coordinates
+    function clientToCanvasPt(clientX, clientY) {
+      const rect = canvas.getBoundingClientRect();
+      return {
+        x: ((clientX - rect.left) / rect.width) * W,
+        y: ((clientY - rect.top) / rect.height) * H
+      };
+    }
+
+    function handleCanvasTap(canvasX, canvasY) {
+      if (state.mode === "demo") {
+        // Unproject through current mapZoom & mapPan!
+        const wx = (canvasX - state.mapPanX) / state.mapZoom;
+        const wy = (canvasY - state.mapPanY) / state.mapZoom;
+        const r = currentRoute();
+        let bestIdx = -1;
+        let bestDist = 26 / Math.max(0.8, Math.min(2.0, state.mapZoom));
+        r.steps.forEach((st, idx) => {
+          const p = st.dotPos || st.pos;
+          const d = Math.hypot(wx - p.x, wy - p.y);
+          if (d < bestDist) { bestDist = d; bestIdx = idx; }
+        });
+        if (bestIdx >= 0) {
+          jumpToDemoStep(bestIdx, true);
+          return true;
+        }
+      } else if (state.mode === "snake") {
+        performSnakeAction("brake");
+        return true;
+      }
+      return false;
+    }
+
+    // Unified Multi-Touch Pinch-to-Zoom + 1-Finger Pan + Tap / Double-Tap on Mobile!
+    let touchGesture = {
+      active: false,
+      wasMulti: false,
+      movedDist: 0,
+      startCanvasPt: null,
+      lastPanPt: null,
+      lastPinchMid: null,
+      lastPinchSpan: 0,
+      lastTapTime: 0,
+      suppressNextClick: false
+    };
+
     canvas.addEventListener("touchstart", (e) => {
-      if (state.mode !== "snake") return;
-      const t = e.touches[0];
-      touchStartPt = { x: t.clientX, y: t.clientY, time: Date.now() };
-    }, { passive: true });
+      e.preventDefault();
+      touchGesture.active = true;
+      touchGesture.suppressNextClick = true;
+
+      if (e.touches.length === 1) {
+        const pt = clientToCanvasPt(e.touches[0].clientX, e.touches[0].clientY);
+        touchGesture.wasMulti = false;
+        touchGesture.movedDist = 0;
+        touchGesture.startCanvasPt = pt;
+        touchGesture.lastPanPt = pt;
+      } else if (e.touches.length >= 2) {
+        touchGesture.wasMulti = true;
+        const p1 = clientToCanvasPt(e.touches[0].clientX, e.touches[0].clientY);
+        const p2 = clientToCanvasPt(e.touches[1].clientX, e.touches[1].clientY);
+        touchGesture.lastPinchMid = { x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 };
+        touchGesture.lastPinchSpan = Math.max(10, Math.hypot(p2.x - p1.x, p2.y - p1.y));
+      }
+    }, { passive: false });
 
     canvas.addEventListener("touchmove", (e) => {
-      if (state.mode === "snake") e.preventDefault();
+      e.preventDefault();
+      if (!touchGesture.active) return;
+
+      if (e.touches.length === 1 && touchGesture.lastPanPt) {
+        // 1-Finger Smooth Map Pan!
+        const cur = clientToCanvasPt(e.touches[0].clientX, e.touches[0].clientY);
+        const dx = cur.x - touchGesture.lastPanPt.x;
+        const dy = cur.y - touchGesture.lastPanPt.y;
+        touchGesture.movedDist += Math.hypot(dx, dy);
+        touchGesture.lastPanPt = cur;
+
+        if (state.mode === "snake") {
+          state.snakePanX += dx;
+          state.snakePanY += dy;
+        } else {
+          state.mapPanX += dx;
+          state.mapPanY += dy;
+        }
+        clampMapView();
+      } else if (e.touches.length >= 2 && touchGesture.lastPinchMid) {
+        // 2-Finger Focal-Point Pinch-to-Zoom + Simultaneous Pan!
+        touchGesture.wasMulti = true;
+        const p1 = clientToCanvasPt(e.touches[0].clientX, e.touches[0].clientY);
+        const p2 = clientToCanvasPt(e.touches[1].clientX, e.touches[1].clientY);
+        const newMid = { x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 };
+        const newSpan = Math.max(10, Math.hypot(p2.x - p1.x, p2.y - p1.y));
+        const ratio = newSpan / touchGesture.lastPinchSpan;
+
+        if (state.mode === "snake") {
+          const oldZoom = state.snakeZoom;
+          const nextZoom = Math.max(1.8, Math.min(5.2, oldZoom * ratio));
+          state.snakeZoom = nextZoom;
+          state.snakePanX += (newMid.x - touchGesture.lastPinchMid.x);
+          state.snakePanY += (newMid.y - touchGesture.lastPinchMid.y);
+        } else {
+          const wx = (touchGesture.lastPinchMid.x - state.mapPanX) / state.mapZoom;
+          const wy = (touchGesture.lastPinchMid.y - state.mapPanY) / state.mapZoom;
+          const nextZoom = Math.max(0.8, Math.min(5.0, state.mapZoom * ratio));
+          state.mapZoom = nextZoom;
+          state.mapPanX = newMid.x - wx * nextZoom;
+          state.mapPanY = newMid.y - wy * nextZoom;
+        }
+
+        clampMapView();
+        touchGesture.lastPinchMid = newMid;
+        touchGesture.lastPinchSpan = newSpan;
+      }
     }, { passive: false });
 
     canvas.addEventListener("touchend", (e) => {
-      if (state.mode !== "snake" || !touchStartPt) return;
-      const t = e.changedTouches[0];
-      const dx = t.clientX - touchStartPt.x;
-      const dy = t.clientY - touchStartPt.y;
-      const dist = Math.hypot(dx, dy);
-      touchStartPt = null;
-
       e.preventDefault();
-      if (dist < 22) {
-        // Simple tap on road = Brake tap (or start car if stationary!)
-        performSnakeAction("brake");
-      } else if (Math.abs(dx) > Math.abs(dy)) {
-        performSnakeAction(dx < 0 ? "left" : "right");
-      } else {
-        performSnakeAction(dy > 0 ? "uturn" : "gear");
+      if (e.touches.length === 1) {
+        // Smooth transition from 2 fingers down to 1 finger without jumping!
+        touchGesture.lastPanPt = clientToCanvasPt(e.touches[0].clientX, e.touches[0].clientY);
+        touchGesture.lastPinchMid = null;
+        return;
+      }
+
+      if (e.touches.length === 0) {
+        if (!touchGesture.wasMulti && touchGesture.movedDist < 12 && touchGesture.startCanvasPt) {
+          const pt = touchGesture.startCanvasPt;
+          const hitNode = handleCanvasTap(pt.x, pt.y);
+
+          // Double-tap empty map area in Demo/Quiz to quick-zoom 2.3x or reset!
+          const now = Date.now();
+          if (!hitNode && state.mode !== "snake" && (now - touchGesture.lastTapTime < 280)) {
+            if (state.mapZoom > 1.35) {
+              resetMapView();
+            } else {
+              const wx = (pt.x - state.mapPanX) / state.mapZoom;
+              const wy = (pt.y - state.mapPanY) / state.mapZoom;
+              state.mapZoom = 2.3;
+              state.mapPanX = pt.x - wx * 2.3;
+              state.mapPanY = pt.y - wy * 2.3;
+              clampMapView();
+            }
+            touchGesture.lastTapTime = 0;
+          } else {
+            touchGesture.lastTapTime = now;
+          }
+        }
+        touchGesture.active = false;
+        touchGesture.lastPanPt = null;
+        touchGesture.lastPinchMid = null;
       }
     }, { passive: false });
 
-    canvas.addEventListener("click", (e) => {
-      if (state.mode === "demo") {
-        const rect = canvas.getBoundingClientRect();
-        const cx = ((e.clientX - rect.left) / rect.width) * W;
-        const cy = ((e.clientY - rect.top) / rect.height) * H;
-        const r = currentRoute();
-        let bestIdx = -1, bestDist = 22;
-        r.steps.forEach((st, idx) => {
-          const p = st.dotPos || st.pos;
-          const d = Math.hypot(cx - p.x, cy - p.y);
-          if (d < bestDist) { bestDist = d; bestIdx = idx; }
-        });
-        if (bestIdx >= 0) jumpToDemoStep(bestIdx, true);
-      } else if (state.mode === "snake") {
-        performSnakeAction("brake");
+    // Desktop Mouse Wheel / Trackpad Pinch Zoom + Drag Pan + Click
+    let mouseDrag = { down: false, moved: 0, lastPt: null };
+
+    canvas.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      const pt = clientToCanvasPt(e.clientX, e.clientY);
+      const factor = Math.exp(-e.deltaY * 0.0022);
+      if (state.mode === "snake") {
+        state.snakeZoom = Math.max(1.8, Math.min(5.2, state.snakeZoom * factor));
+      } else {
+        const wx = (pt.x - state.mapPanX) / state.mapZoom;
+        const wy = (pt.y - state.mapPanY) / state.mapZoom;
+        const nextZoom = Math.max(0.8, Math.min(5.0, state.mapZoom * factor));
+        state.mapZoom = nextZoom;
+        state.mapPanX = pt.x - wx * nextZoom;
+        state.mapPanY = pt.y - wy * nextZoom;
       }
+      clampMapView();
+    }, { passive: false });
+
+    canvas.addEventListener("mousedown", (e) => {
+      if (e.button !== 0) return;
+      mouseDrag.down = true;
+      mouseDrag.moved = 0;
+      mouseDrag.lastPt = clientToCanvasPt(e.clientX, e.clientY);
+    });
+
+    window.addEventListener("mousemove", (e) => {
+      if (!mouseDrag.down || !mouseDrag.lastPt) return;
+      const cur = clientToCanvasPt(e.clientX, e.clientY);
+      const dx = cur.x - mouseDrag.lastPt.x;
+      const dy = cur.y - mouseDrag.lastPt.y;
+      mouseDrag.moved += Math.hypot(dx, dy);
+      mouseDrag.lastPt = cur;
+      if (state.mode === "snake") {
+        state.snakePanX += dx;
+        state.snakePanY += dy;
+      } else {
+        state.mapPanX += dx;
+        state.mapPanY += dy;
+      }
+      clampMapView();
+    });
+
+    window.addEventListener("mouseup", () => {
+      mouseDrag.down = false;
+    });
+
+    canvas.addEventListener("click", (e) => {
+      if (touchGesture.suppressNextClick) {
+        touchGesture.suppressNextClick = false;
+        return;
+      }
+      if (mouseDrag.moved > 8) return;
+      const pt = clientToCanvasPt(e.clientX, e.clientY);
+      handleCanvasTap(pt.x, pt.y);
     });
 
     // Global Keyboard Shortcuts
