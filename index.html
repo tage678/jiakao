@@ -6,7 +6,10 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="科目三背路线" />
-  <title>科目三考场路线 · 贪吃蛇平面记忆训练器（1 / 2 / 3号线）</title>
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+  <meta http-equiv="Pragma" content="no-cache" />
+  <meta http-equiv="Expires" content="0" />
+  <title>科目三考场路线 · 贪吃蛇平面记忆训练器 v2.0</title>
   <style>
     :root {
       --bg: #f3f5f9;
@@ -31,6 +34,10 @@
       box-sizing: border-box;
       margin: 0;
       padding: 0;
+    }
+
+    html, body {
+      overflow-anchor: none;
     }
 
     body {
@@ -387,6 +394,41 @@
       height: 100%;
       display: block;
       cursor: pointer;
+      touch-action: none;
+    }
+
+    .ver-badge {
+      display: inline-block;
+      background: #dcfce7;
+      color: #15803d;
+      border: 1px solid #86efac;
+      font-size: 11px;
+      font-weight: 800;
+      padding: 1px 6px;
+      border-radius: 999px;
+      margin-left: 6px;
+      vertical-align: middle;
+    }
+
+    .mobile-list-toggle {
+      display: none;
+      width: 100%;
+      justify-content: center;
+      padding: 10px 14px;
+      font-size: 13.5px;
+      background: #ffffff;
+      border: 1.5px dashed #94a3b8;
+      color: #334155;
+      border-radius: 12px;
+    }
+
+    @media (max-width: 1120px) {
+      .mobile-list-toggle {
+        display: inline-flex;
+      }
+      .side-col.mobile-collapsed {
+        display: none !important;
+      }
     }
 
     /* Map Legend Overlay */
@@ -1074,7 +1116,7 @@
     <div class="brand">
       <div class="brand-icon" id="brandIcon">🐍</div>
       <div>
-        <div class="brand-title">科目三考场路线 · 贪吃蛇记忆训练器</div>
+        <div class="brand-title">科目三考场路线 · 记忆训练器 <span class="ver-badge">v2.0 防跳版</span></div>
         <div class="brand-sub">平面轨迹拆解 · 模拟语音/无提示点刹 · 顺序闯关背图</div>
       </div>
     </div>
@@ -1241,10 +1283,15 @@
           快捷键：<kbd>←</kbd> <kbd>→</kbd> 切换项目 · <kbd>Space</kbd> 播放/暂停 · 点击地图节点可直接跳转
         </div>
       </div>
+
+      <!-- Mobile Drawer Toggle so bottom list never causes unwanted page scrolling during play -->
+      <button class="btn mobile-list-toggle" id="btnMobileListToggle">
+        📋 点击展开下方「路线清单 & 防挂科要点」
+      </button>
     </section>
 
     <!-- Right Sidebar -->
-    <aside class="side-col">
+    <aside class="side-col mobile-collapsed" id="sideColPanel">
       <div class="side-tabs">
         <button class="side-tab active" data-sidetab="steps">📋 顺序闯关清单</button>
         <button class="side-tab" data-sidetab="pitfalls">⚡ 无提示与防挂科</button>
@@ -2770,6 +2817,9 @@
         `;
       });
       if (lastChunk !== "") html += `</div>`;
+      const savedScrollX = window.scrollX;
+      const savedScrollY = window.scrollY;
+
       container.innerHTML = html;
 
       container.querySelectorAll(".step-item").forEach(el => {
@@ -2798,6 +2848,8 @@
             scroller.scrollTo({ top: elBottom - scroller.clientHeight + 12, behavior: "smooth" });
           }
         }
+      } else if (window.scrollY !== savedScrollY) {
+        window.scrollTo(savedScrollX, savedScrollY);
       }
 
       // Render Pitfalls Tab
@@ -4042,6 +4094,15 @@
       showToast("👀 已临时显示地标提示 3 秒！", 2000);
     });
 
+    // Mobile bottom list drawer toggle (collapsed by default on mobile so page stays 1 screen tall!)
+    document.getElementById("btnMobileListToggle").addEventListener("click", (e) => {
+      const panel = document.getElementById("sideColPanel");
+      const collapsed = panel.classList.toggle("mobile-collapsed");
+      e.currentTarget.textContent = collapsed
+        ? "📋 点击展开下方「路线清单 & 防挂科要点」"
+        : "🔼 收起下方「路线清单 & 防挂科要点」（锁定游戏一屏）";
+    });
+
     // Canvas Click (Demo node jump) + Mobile Touch Swipe / Tap Gestures in Self-Drive Mode!
     let touchStartPt = null;
     canvas.addEventListener("touchstart", (e) => {
@@ -4049,6 +4110,10 @@
       const t = e.touches[0];
       touchStartPt = { x: t.clientX, y: t.clientY, time: Date.now() };
     }, { passive: true });
+
+    canvas.addEventListener("touchmove", (e) => {
+      if (state.mode === "snake") e.preventDefault();
+    }, { passive: false });
 
     canvas.addEventListener("touchend", (e) => {
       if (state.mode !== "snake" || !touchStartPt) return;
