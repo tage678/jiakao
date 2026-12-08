@@ -9,7 +9,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <title>科目三考场路线 · 贪吃蛇平面记忆训练器 v2.2</title>
+  <title>科目三考场路线 · 贪吃蛇平面记忆训练器 v2.3</title>
   <style>
     :root {
       --bg: #f3f5f9;
@@ -1156,7 +1156,7 @@
     <div class="brand">
       <div class="brand-icon" id="brandIcon">🐍</div>
       <div>
-        <div class="brand-title">科目三考场路线 · 记忆训练器 <span class="ver-badge">v2.2</span></div>
+        <div class="brand-title">科目三考场路线 · 记忆训练器 <span class="ver-badge">v2.3</span></div>
         <div class="brand-sub">平面轨迹拆解 · 模拟语音/无提示点刹 · 顺序闯关背图</div>
       </div>
     </div>
@@ -2371,8 +2371,9 @@
       demoStepIdx: 0,
       demoPlaying: false,
       demoSpeed: 1.0,
-      demoSegProgress: 1.0,
+      demoSegProgress: 0.0,
       demoPauseTimer: 0,
+      demoFreshStart: true,
 
       // Car visual state
       carX: 455,
@@ -2644,35 +2645,92 @@
     }
 
     let voiceDoneTimer = null;
+    let speakRetryTimer = null;
+    let cachedZhVoice = null;
+    let activeUtterance = null;
+
+    function refreshZhVoice() {
+      if (!("speechSynthesis" in window)) return;
+      try {
+        const voices = window.speechSynthesis.getVoices() || [];
+        if (!voices.length) return;
+        cachedZhVoice =
+          voices.find(v => /zh[-_]?CN/i.test(v.lang) && v.localService) ||
+          voices.find(v => /zh[-_]?CN/i.test(v.lang)) ||
+          voices.find(v => /^zh/i.test(v.lang)) ||
+          null;
+      } catch (e) {}
+    }
+    if ("speechSynthesis" in window) {
+      refreshZhVoice();
+      try {
+        window.speechSynthesis.addEventListener("voiceschanged", refreshZhVoice);
+      } catch (e) {
+        window.speechSynthesis.onvoiceschanged = refreshZhVoice;
+      }
+    }
+
     function speakTextOnly(txt, onDone = null) {
       clearTimeout(voiceDoneTimer);
+      clearTimeout(speakRetryTimer);
       state.voiceSpeaking = true;
       voiceDoneTimer = setTimeout(() => {
         if (state.voiceSpeaking) {
           state.voiceSpeaking = false;
           if (onDone) onDone();
         }
-      }, 1300);
+      }, 1500);
 
       if (!state.voiceOn || !txt) return;
+      playTone(587, 0.09, "triangle", 784);
+
       if ("speechSynthesis" in window) {
-        window.speechSynthesis.cancel();
-        playTone(587, 0.09, "triangle", 784);
+        if (!cachedZhVoice) refreshZhVoice();
+        const synth = window.speechSynthesis;
         const u = new SpeechSynthesisUtterance(txt);
+        activeUtterance = u; // Keep strong reference so mobile Safari/Chrome GC never drops utterance
         u.lang = "zh-CN";
-        u.rate = 1.06;
-        u.onend = () => {
+        u.rate = 1.05;
+        u.volume = 1.0;
+        if (cachedZhVoice) u.voice = cachedZhVoice;
+
+        const finishVoice = () => {
+          if (activeUtterance !== u) return;
           clearTimeout(voiceDoneTimer);
           if (state.voiceSpeaking) {
             state.voiceSpeaking = false;
             if (onDone) onDone();
           }
         };
-        window.speechSynthesis.speak(u);
+        u.onend = finishVoice;
+        u.onerror = finishVoice;
+
+        const fireSpeak = () => {
+          try {
+            if (synth.paused) synth.resume();
+            synth.speak(u);
+            if (synth.paused) synth.resume();
+          } catch (e) {}
+        };
+
+        // Never call synth.cancel() when idle — on iOS Safari / mobile Chrome, cancel() on first click swallows speak(u)!
+        if (synth.speaking || synth.pending) {
+          try { synth.cancel(); } catch (e) {}
+          speakRetryTimer = setTimeout(fireSpeak, 35);
+        } else {
+          fireSpeak();
+        }
       }
     }
 
     function speakStep(step) {
+      if (state.mode === "demo") {
+        if (step.voice) {
+          showToast(`🔊 考场语音：“${step.voice}”`, 2000);
+        } else {
+          showToast(`⚡ 本项考场无语音播报（自主操作）：${step.name}`, 2100);
+        }
+      }
       if (!state.voiceOn) return;
       if (step.voice) {
         speakTextOnly(step.voice);
@@ -2941,25 +2999,29 @@
       const r = currentRoute();
       state.demoStepIdx = Math.max(0, Math.min(r.steps.length - 1, idx));
       state.demoPlaying = false;
+      state.demoFreshStart = (!speak && state.demoStepIdx === 0);
       updatePlayBtnLabel();
       const step = r.steps[state.demoStepIdx];
-      const endSample = samplePath(step.path, 1);
-      state.carX = endSample.x;
-      state.carY = endSample.y;
-      state.carAngle = endSample.angle;
-      state.demoSegProgress = 1;
-      state.signalDir = step.signal;
-      if (step.brake) state.brakeFlash = 0.9;
+      const sampT = state.demoFreshStart ? 0 : 1;
+      const samp = samplePath(step.path, sampT);
+      state.carX = samp.x;
+      state.carY = samp.y;
+      state.carAngle = samp.angle;
+      state.demoSegProgress = sampT;
+      state.signalDir = state.demoFreshStart ? null : step.signal;
+      if (!state.demoFreshStart && step.brake) state.brakeFlash = 0.9;
       if (speak) speakStep(step);
       updateHUD();
       renderSidebar();
     }
 
     function stepDemoDelta(delta) {
+      ensureAudio();
       const r = currentRoute();
       const next = state.demoStepIdx + delta;
       if (next < 0 || next >= r.steps.length) return;
       state.demoPlaying = false;
+      state.demoFreshStart = false;
       updatePlayBtnLabel();
       state.demoStepIdx = next;
       const step = r.steps[next];
@@ -2971,19 +3033,30 @@
     }
 
     function toggleDemoPlay() {
+      ensureAudio();
       const r = currentRoute();
-      if (!state.demoPlaying && state.demoStepIdx >= r.steps.length - 1 && state.demoSegProgress >= 1) {
-        state.demoStepIdx = 0;
-        state.demoSegProgress = 0;
-        speakStep(r.steps[0]);
-      }
-      state.demoPlaying = !state.demoPlaying;
-      if (state.demoPlaying && state.demoSegProgress >= 1 && state.demoStepIdx < r.steps.length - 1) {
-        state.demoStepIdx++;
-        state.demoSegProgress = 0;
-        const step = r.steps[state.demoStepIdx];
-        state.signalDir = step.signal;
-        speakStep(step);
+      if (state.demoPlaying) {
+        state.demoPlaying = false;
+      } else {
+        state.demoPlaying = true;
+        if (state.demoFreshStart || (state.demoStepIdx >= r.steps.length - 1 && state.demoSegProgress >= 1)) {
+          state.demoFreshStart = false;
+          state.demoStepIdx = 0;
+          state.demoSegProgress = 0;
+          const step0 = r.steps[0];
+          const samp0 = samplePath(step0.path, 0);
+          state.carX = samp0.x;
+          state.carY = samp0.y;
+          state.carAngle = samp0.angle;
+          state.signalDir = step0.signal;
+          speakStep(step0);
+        } else if (state.demoSegProgress >= 1 && state.demoStepIdx < r.steps.length - 1) {
+          state.demoStepIdx++;
+          state.demoSegProgress = 0;
+          const step = r.steps[state.demoStepIdx];
+          state.signalDir = step.signal;
+          speakStep(step);
+        }
       }
       updatePlayBtnLabel();
       updateHUD();
@@ -3909,7 +3982,7 @@
       // Update Demo Animation (slowed down from 135 -> 58 px/s for easy observation!)
       if (state.mode === "demo") {
         const step = r.steps[state.demoStepIdx];
-        if (state.demoSegProgress < 1) {
+        if (!state.demoFreshStart && state.demoSegProgress < 1) {
           const { total } = getSegmentMetrics(step.path);
           const travelSpeed = 58 * state.demoSpeed;
           const inc = total > 1 ? (travelSpeed * dt) / total : 1;
